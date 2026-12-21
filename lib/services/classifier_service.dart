@@ -101,8 +101,12 @@ class LiteRtClassifierService implements CitrusClassifier {
 
     final sw = Stopwatch()..start();
 
-    // Decode, fix EXIF orientation, center-crop square, resize 224x224 in background isolate
-    final inputTensor = await compute(_preprocessImageToTensor, bytes);
+    // Decode, fix EXIF orientation, crop to reticle region, resize 224x224 in isolate
+    final cropFraction = source == 'camera' ? 0.80 : 1.0;
+    final inputTensor = await compute(
+      _preprocessImageToTensor,
+      _PreprocessRequest(bytes: bytes, cropFraction: cropFraction),
+    );
 
     final numClasses = _labels.length;
     final outputBuffer =
@@ -148,17 +152,24 @@ class LiteRtClassifierService implements CitrusClassifier {
   }
 }
 
+class _PreprocessRequest {
+  final Uint8List bytes;
+  final double cropFraction;
+  const _PreprocessRequest({required this.bytes, required this.cropFraction});
+}
+
 /// Top-level isolate function: decodes photo bytes, corrects orientation,
 /// center-crops to square peel region, resizes to 224x224 RGB float32 [0..255].
-/// Our bundled MobileNetV2 model applies Rescaling(1/127.5, offset=-1) internally.
-List<List<List<List<double>>>> _preprocessImageToTensor(Uint8List bytes) {
-  final decoded = img.decodeImage(bytes);
+/// Our bundled MobileNetV2 v2 model applies Rescaling(1/127.5, offset=-1) internally.
+List<List<List<List<double>>>> _preprocessImageToTensor(_PreprocessRequest req) {
+  final decoded = img.decodeImage(req.bytes);
   if (decoded == null) {
     throw const FormatException('File gambar tidak dapat dibaca.');
   }
 
   final oriented = img.bakeOrientation(decoded);
-  final minSide = min(oriented.width, oriented.height);
+  final maxSide = min(oriented.width, oriented.height);
+  final minSide = (maxSide * req.cropFraction).round().clamp(32, maxSide).toInt();
   final cropX = (oriented.width - minSide) ~/ 2;
   final cropY = (oriented.height - minSide) ~/ 2;
   final squared = img.copyCrop(
@@ -184,9 +195,9 @@ List<List<List<List<double>>>> _preprocessImageToTensor(Uint8List bytes) {
         (x) {
           final pixel = resized.getPixel(x, y);
           return [
-            pixel.r.toDouble(),
-            pixel.g.toDouble(),
-            pixel.b.toDouble(),
+            pixel.rNormalized * 255.0,
+            pixel.gNormalized * 255.0,
+            pixel.bNormalized * 255.0,
           ];
         },
         growable: false,
