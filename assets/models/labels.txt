@@ -1,0 +1,5 @@
+black_spot
+canker
+greening
+healthy
+rotten_mold

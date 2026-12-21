@@ -1,0 +1,204 @@
+[
+  {
+    "id": "black_spot",
+    "nameId": "Bintik Hitam (Black Spot)",
+    "shortName": "Bintik Hitam",
+    "scientificName": "Phyllosticta citricarpa",
+    "pathogenType": "Jamur",
+    "severity": "Sedang",
+    "severityLevel": 2,
+    "isHealthy": false,
+    "sampleAsset": "assets/samples/sample_black_spot.jpg",
+    "accentColor": "#92400E",
+    "bgColor": "#FEF3C7",
+    "summary": "Penyakit jamur pada kulit jeruk yang menimbulkan bintik-bintik gelap, cekung, atau bercak keras cokelat tua hingga hitam yang menurunkan mutu jual buah.",
+    "symptoms": [
+      "Bintik kecil cokelat gelap atau hitam berdiameter 1–5 mm pada permukaan kulit buah.",
+      "Tepian lesi sering tampak keras, sedikit menonjol dengan bagian tengah lebih pucat atau cekung.",
+      "Pada infeksi lanjut, bintik dapat menyatu membentuk bercak tidak beraturan disertai halo kekuningan.",
+      "Gejala umumnya lebih jelas muncul saat buah mulai matang atau terkena sinar matahari langsung."
+    ],
+    "causes": [
+      "Infeksi jamur Phyllosticta citricarpa melalui spora yang terbawa percikan air hujan dan angin.",
+      "Kelembapan kebun tinggi, drainase buruk, serta tajuk pohon terlalu rimbun.",
+      "Sisa daun dan ranting gugur yang terinfeksi dibiarkan menumpuk di bawah kanopi."
+    ],
+    "organicTreatment": [
+      "Pangkas ranting yang saling tumpang tindih agar sirkulasi udara dan pencahayaan optimal.",
+      "Bersihkan dan musnahkan (kubur/bakar terkendali) daun serta buah gugur yang terinfeksi.",
+      "Gunakan agen hayati seperti Trichoderma sp. di sekitar perakaran dan mulsa untuk menekan spora.",
+      "Aplikasikan fungisida berbahan dasar tembaga (copper) organik sesuai dosis anjuran saat buah muda."
+    ],
+    "chemicalTreatment": [
+      "Semprotkan fungisida protektan seperti mankozeb atau tembaga hidroksida secara berkala saat fase pembesaran buah.",
+      "Rotasikan bahan aktif golongan strobilurin (mis. azoksistrobin) bila serangan tinggi untuk mencegah resistensi.",
+      "Selalu patuhi interval panen aman (PHI) dan petunjuk dosis pada kemasan produk resmi."
+    ],
+    "prevention": [
+      "Lakukan sanitasi rutin serasah kebun sebelum musim hujan.",
+      "Jaga jarak tanam ideal dan lakukan pemupukan berimbang (khususnya kalsium & kalium) untuk memperkuat kulit buah.",
+      "Pisahkan buah bergejala saat sortasi pascapanen agar tidak menurunkan grade penyimpanan."
+    ],
+    "consumptionSafety": "Umumnya aman dikonsumsi jika hanya mengenai lapisan luar kulit dan daging buah masih segar, namun kurang layak untuk penyimpanan lama atau ekspor. Kupas kulit dan buang bagian yang melunak."
+  },
+  {
+    "id": "canker",
+    "nameId": "Kanker Jeruk (Citrus Canker)",
+    "shortName": "Kanker Jeruk",
+    "scientificName": "Xanthomonas citri subsp. citri",
+    "pathogenType": "Bakteri",
+    "severity": "Tinggi",
+    "severityLevel": 3,
+    "isHealthy": false,
+    "sampleAsset": "assets/samples/sample_canker.jpg",
+    "accentColor": "#B45309",
+    "bgColor": "#FFEDD5",
+    "summary": "Infeksi bakteri menular yang membentuk lesi bergabus, kasar, dan menonjol seperti keropeng pada kulit jeruk, sering dikelilingi cincin kuning (halo).",
+    "symptoms": [
+      "Lesi melingkar kasar seperti gabus (corky) berwarna cokelat muda hingga cokelat tua.",
+      "Permukaan bercak terasa menonjol saat diraba dan sering tampak seperti kawah kecil di tengahnya.",
+      "Sering dikelilingi lingkaran tepi berwarna kuning kehijauan atau berminyak.",
+      "Dapat menyerang buah, daun, hingga ranting muda sehingga memicu gugur buah dini."
+    ],
+    "causes": [
+      "Bakteri Xanthomonas citri yang masuk lewat stomata atau luka akibat ulat peliang daun (leafminer) dan duri.",
+      "Penyebaran sangat cepat melalui angin kencang disertai hujan, air irigasi percik, serta alat pangkas yang tidak steril.",
+      "Suhu hangat (20–30 °C) dan kondisi lembap berkepanjangan mempercepat perkembangan lesi."
+    ],
+    "organicTreatment": [
+      "Pangkas dan bakar/kubur ranting serta buah yang terserang parah; sterilkan gunting pangkas dengan alkohol 70%.",
+      "Kendalikan hama ulat peliang daun (Phyllocnistis citrella) menggunakan minyak nimba (neem oil) atau perangkap kuning.",
+      "Pasang tanaman pemecah angin (windbreak) untuk mengurangi percikan spora dan luka gesekan."
+    ],
+    "chemicalTreatment": [
+      "Aplikasikan bakterisida berbahan aktif tembaga (copper oxychloride atau copper hydroxide) secara preventif pada tunas dan buah muda.",
+      "Pada area endemik berat, konsultasikan penggunaan bakterisida terdaftar (mis. kasugamisin atau streptomisin sesuai regulasi setempat).",
+      "Hindari penyemprotan saat angin kencang atau tanaman masih basah."
+    ],
+    "prevention": [
+      "Gunakan bibit jeruk bersertifikat bebas penyakit dari penangkar tepercaya.",
+      "Batasi masuknya peralatan dan wadah panen dari kebun lain tanpa disinfeksi.",
+      "Sortasi buah terinfeksi segera saat panen agar tidak menjadi sumber inokulum."
+    ],
+    "consumptionSafety": "Tidak berbahaya bagi manusia, tetapi menurunkan nilai jual secara drastis. Daging buah tetap aman dimakan setelah dikupas bersih selama tidak terjadi pembusukan sekunder."
+  },
+  {
+    "id": "greening",
+    "nameId": "CVPD / Greening (HLB)",
+    "shortName": "Greening (CVPD)",
+    "scientificName": "Candidatus Liberibacter asiaticus",
+    "pathogenType": "Bakteri Pembuluh",
+    "severity": "Kritis",
+    "severityLevel": 4,
+    "isHealthy": false,
+    "sampleAsset": "assets/samples/sample_greening.jpg",
+    "accentColor": "#991B1B",
+    "bgColor": "#FEE2E2",
+    "summary": "Huanglongbing (HLB) atau CVPD adalah penyakit paling merusak pada tanaman jeruk. Buah cenderung kecil, bentuk asimetris, berwarna belang hijau-kuning, dan terasa pahit.",
+    "symptoms": [
+      "Warna kulit buah tidak merata: sebagian tetap hijau di ujung bawah sementara sisi lain menguning.",
+      "Bentuk buah sering asimetris (miring/tidak simetris) dengan ukuran lebih kecil dari normal.",
+      "Bintik-bintik kusam atau permukaan kulit agak kasar/kuning pucat disertai bercak gelap pada serangan berat.",
+      "Saat dibelah, biji sering kempis/cokelat dan rasa daging buah menjadi asam pahit."
+    ],
+    "causes": [
+      "Bakteri Candidatus Liberibacter yang hidup di jaringan floem (pembuluh angkut makanan).",
+      "Ditularkan oleh serangga kutu loncat jeruk Asia (Diaphorina citri) dari pohon sakit ke pohon sehat.",
+      "Dapat pula menyebar lewat sambung pucuk atau bibit yang sudah terinfeksi."
+    ],
+    "organicTreatment": [
+      "Belum ada obat penyembuh total untuk pohon yang sudah terinfeksi CVPD.",
+      "Segera tandai dan eradikasi (cabut/musnahkan) pohon bergejala berat agar tidak menular ke seluruh kebun.",
+      "Lakukan pengendalian hayati kutu loncat dengan parasitoid Tamarixia radiata atau semprotan sabun insektisida/minyak nimba.",
+      "Berikan nutrisi mikro (Zn, Mn, Fe, Mg) tambahan hanya pada pohon gejala awal untuk sementara sambil menyiapkan replanting."
+    ],
+    "chemicalTreatment": [
+      "Pengendalian vektor Diaphorina citri dengan insektisida sistemik terarah saat muncul tunas muda sesuai rekomendasi penyuluh pertanian.",
+      "Pasang perangkap likat kuning di sekitar kebun untuk memantau populasi kutu loncat secara rutin.",
+      "Laporkan gejala massal ke Dinas Pertanian atau Balai Proteksi Tanaman setempat."
+    ],
+    "prevention": [
+      "Selalu gunakan bibit bebas CVPD berlabel resmi (rumah kasa/screenhouse).",
+      "Lakukan inspeksi rutin terhadap daun belang kuning asimetris (blotchy mottle) dan kutu loncat.",
+      "Jaga karantina dan bersihkan gulma inang di sekitar kebun."
+    ],
+    "consumptionSafety": "Tidak beracun bagi manusia, tetapi kualitas rasa buah menurun tajam (cenderung pahit, asam, dan kurang sari). Lebih baik disisihkan dari lot buah segar."
+  },
+  {
+    "id": "healthy",
+    "nameId": "Jeruk Sehat & Segar",
+    "shortName": "Sehat",
+    "scientificName": "Citrus spp. (Kondisi Normal)",
+    "pathogenType": "Sehat",
+    "severity": "Sehat",
+    "severityLevel": 0,
+    "isHealthy": true,
+    "sampleAsset": "assets/samples/sample_healthy.jpg",
+    "accentColor": "#166534",
+    "bgColor": "#DCFCE7",
+    "summary": "Kulit jeruk tampak mulus, berwarna cerah merata tanpa bercak penyakit, lesi bergabus, maupun pertumbuhan jamur. Buah dalam kondisi prima.",
+    "symptoms": [
+      "Warna kulit oranye atau hijau matang seragam sesuai varietas jeruk.",
+      "Tekstur pori-pori kulit (flavedo) rapat, kencang, dan tidak lembek saat ditekan ringan.",
+      "Tidak ditemukan bintik hitam cekung, keropeng kasar, maupun lapisan jamur putih/hijau.",
+      "Aroma segar alami khas jeruk tanpa bau asam atau fermentasi."
+    ],
+    "causes": [
+      "Kondisi nutrisi pohon seimbang, pencahayaan cukup, dan sirkulasi udara baik.",
+      "Pengendalian hama-penyakit preventif berjalan optimal serta penanganan panen hati-hati."
+    ],
+    "organicTreatment": [
+      "Tidak diperlukan pengobatan kuratif karena buah berada dalam kondisi sehat.",
+      "Pertahankan aplikasi pupuk organik matang dan pemangkasan ringan berkala."
+    ],
+    "chemicalTreatment": [
+      "Tidak diperlukan aplikasi pestisida atau fungisida pada buah ini."
+    ],
+    "prevention": [
+      "Simpan buah di tempat sejuk, kering, dan berventilasi baik (suhu ideal 4–8 °C untuk penyimpanan panjang).",
+      "Hindari benturan mekanis atau menumpuk terlalu berat agar kulit tidak luka dan memicu infeksi jamur.",
+      "Tetap lakukan pemeriksaan rutin pada pohon dan lot panen berikutnya."
+    ],
+    "consumptionSafety": "Aman dan sangat layak dikonsumsi segar, dibuat jus, maupun dipasarkan sebagai grade premium. Tetap cuci bersih kulit buah dengan air mengalir sebelum dikupas."
+  },
+  {
+    "id": "rotten_mold",
+    "nameId": "Busuk & Jamur Kulit",
+    "shortName": "Busuk / Jamur",
+    "scientificName": "Penicillium digitatum / P. italicum",
+    "pathogenType": "Jamur Pascapanen",
+    "severity": "Kritis",
+    "severityLevel": 4,
+    "isHealthy": false,
+    "sampleAsset": "assets/samples/sample_rotten_mold.jpg",
+    "accentColor": "#7F1D1D",
+    "bgColor": "#FEE2E2",
+    "summary": "Pembusukan pascapanen akibat jamur kapang hijau atau putih yang membuat kulit jeruk melunak, berair, berbulu spora, dan sangat cepat menular ke buah lain di dekatnya.",
+    "symptoms": [
+      "Lapisan kapang/jamur halus berwarna putih yang berubah menjadi hijau zaitun atau biru keabu-abuan.",
+      "Area kulit di sekitar jamur tampak basah, melunak, mengerut, atau berubah cokelat gelap.",
+      "Sering muncul bau apek, asam, atau fermentasi menyengat.",
+      "Spora jamur mudah beterbangan seperti debu halus saat buah tersentuh."
+    ],
+    "causes": [
+      "Infeksi jamur Penicillium yang masuk melalui goresan kecil, memar, atau luka tangkai saat panen dan pengangkutan.",
+      "Suhu simpan hangat dan kelembapan tinggi di dalam keranjang atau gudang tertutup.",
+      "Buah busuk tidak segera dipisahkan sehingga spora menulari buah sehat di sebelahnya."
+    ],
+    "organicTreatment": [
+      "Segera pisahkan buah busuk dalam kantong tertutup agar spora tidak menyebar ke buah lain.",
+      "Bersihkan wadah, keranjang, dan meja penyimpanan dengan air sabun panas atau larutan desinfektan ringan.",
+      "Untuk pascapanen alami, bilas buah sehat dengan air hangat (45–50 °C singkat) atau larutan bikarbonat food-grade lalu keringkan total sebelum disimpan."
+    ],
+    "chemicalTreatment": [
+      "Pada gudang pengepakan komersial, gunakan perlakuan fungisida pascapanen berizin (mis. imazalil atau thiabendazole) sesuai batas residu pangan.",
+      "Lakukan fumigasi atau sanitasi rutin ruang penyimpanan dingin (cold storage)."
+    ],
+    "prevention": [
+      "Panen dengan gunting tumpul dan hindari menjatuhkan atau meremas buah.",
+      "Jaga suhu ruang simpan tetap dingin (sekitar 4–8 °C) dengan aliran udara kering.",
+      "Jangan mencuci buah lalu menyimpannya dalam keadaan lembap di plastik tertutup."
+    ],
+    "consumptionSafety": "TIDAK layak dikonsumsi. Jamur pembusuk dapat menghasilkan mikotoksin dan mempercepat kontaminasi bakteri ke dalam daging buah. Segera buang buah ini ke tempat sampah tertutup."
+  }
+]
