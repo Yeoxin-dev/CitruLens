@@ -18,8 +18,9 @@ abstract class CitrusClassifier {
 }
 
 /// On-device offline 2-stage citrus peel disease classifier powered by Google LiteRT / TFLite.
-/// Stage 1: ImageNet-1000 MobileNetV2 gatekeeper verifies whether the object is citrus (orange/lemon).
-/// Stage 2: Custom fine-tuned CitruLens MobileNetV2 v2 classifies peel disease across 5 classes.
+/// Stage 1: Dedicated binary Citrus Gatekeeper v3 (MobileNetV2 alpha=0.75) trained on
+///          all 5 citrus conditions vs 998 everyday ImageNet objects, apples, bananas & surfaces.
+/// Stage 2: Custom fine-tuned CitruLens MobileNetV2 v3 (dhash-dedup + real photo BG invariant).
 /// Runs 100% locally on Android with zero network requests.
 class LiteRtClassifierService implements CitrusClassifier {
   static const String modelAssetPath = 'assets/models/citrulens_model.tflite';
@@ -27,12 +28,7 @@ class LiteRtClassifierService implements CitrusClassifier {
       'assets/models/citrus_gatekeeper.tflite';
   static const String labelsAssetPath = 'assets/models/labels.txt';
   static const int inputSize = 224;
-
-  // ImageNet-1000 class indices
-  static const int _imagenetGrannySmith = 948;
-  static const int _imagenetOrange = 950;
-  static const int _imagenetLemon = 951;
-  static const int _imagenetNumClasses = 1000;
+  static const double _citrusThreshold = 0.55;
 
   Interpreter? _interpreter;
   Interpreter? _gatekeeperInterpreter;
@@ -60,10 +56,9 @@ class LiteRtClassifierService implements CitrusClassifier {
           .where((e) => e.isNotEmpty)
           .toList();
 
-      final options = InterpreterOptions()..threads = 4;
       _gatekeeperInterpreter = await Interpreter.fromAsset(
         gatekeeperAssetPath,
-        options: options,
+        options: InterpreterOptions()..threads = 4,
       );
       _interpreter = await Interpreter.fromAsset(
         modelAssetPath,
@@ -123,27 +118,11 @@ class LiteRtClassifierService implements CitrusClassifier {
       _PreprocessRequest(bytes: bytes, cropFraction: cropFraction),
     );
 
-    // Stage 1: Verify object is citrus (orange/lemon) using ImageNet-1000 gatekeeper
-    final gateOutput = List.generate(
-      1,
-      (_) => List<double>.filled(_imagenetNumClasses, 0.0),
-    );
+    // Stage 1: Verify object is citrus using dedicated binary gatekeeper v3 [citrus, not_citrus]
+    final gateOutput = List.generate(1, (_) => List<double>.filled(2, 0.0));
     _gatekeeperInterpreter!.run(inputTensor, gateOutput);
-    final gateProbs = gateOutput[0];
-    final citrusScore = (gateProbs[_imagenetOrange] + gateProbs[_imagenetLemon])
-        .clamp(0.0, 1.0);
-    final appleScore = gateProbs[_imagenetGrannySmith];
-
-    // Check whether orange or lemon appears in top-5 ImageNet predictions
-    final topIndices = List<int>.generate(_imagenetNumClasses, (i) => i)
-      ..sort((a, b) => gateProbs[b].compareTo(gateProbs[a]));
-    final inTop5 = topIndices
-        .take(5)
-        .any((idx) => idx == _imagenetOrange || idx == _imagenetLemon);
-
-    final isAppleDominant = appleScore > citrusScore * 1.4 && appleScore > 0.12;
-    final isCitrus = !isAppleDominant &&
-        (citrusScore >= 0.12 || (inTop5 && citrusScore >= 0.045));
+    final citrusScore = gateOutput[0][0].clamp(0.0, 1.0);
+    final isCitrus = citrusScore >= _citrusThreshold;
 
     final id =
         '${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999)}';

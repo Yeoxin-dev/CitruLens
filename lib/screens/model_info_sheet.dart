@@ -135,9 +135,9 @@ class ModelInfoSheet extends StatelessWidget {
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
-                              _specRow('Tahap 1 (Filter)', 'Citrus Gatekeeper (ImageNet-1000, 3.7 MB)'),
+                              _specRow('Tahap 1 (Filter)', 'Gatekeeper v3 Biner (99.3%, 2.9 MB)'),
                               _divider(),
-                              _specRow('Tahap 2 (Penyakit)', 'MobileNetV2 v2 (α = 1.0, bebas bias)'),
+                              _specRow('Tahap 2 (Penyakit)', 'MobileNetV2 v3 (dhash-dedup, 4.7 MB)'),
                               _divider(),
                               _specRow('Runtime Mobile', info.format),
                               _divider(),
