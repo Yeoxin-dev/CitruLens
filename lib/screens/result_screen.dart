@@ -61,6 +61,9 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   Widget build(BuildContext context) {
     final res = widget.result;
+    if (!res.isCitrus || res.predictedLabel == 'not_citrus') {
+      return _buildNotCitrusScaffold(res);
+    }
     final disease = _diseaseFor(res.predictedLabel);
     final pct = (res.confidence * 100).clamp(0.0, 100.0);
 
@@ -605,6 +608,200 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildNotCitrusScaffold(ScanResult res) {
+    final citrusPct = (res.citrusScore * 100).clamp(0.0, 100.0);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Hasil Pemindaian'),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: CitruColors.surfaceWarm,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.offline_bolt_rounded,
+                  size: 14,
+                  color: CitruColors.inkMuted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${res.inferenceMs} ms',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: CitruColors.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 1.15,
+                  child: ScanImage(
+                    path: res.imagePath,
+                    isAsset: res.isAssetImage,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${sourceLabelId(res.source)} • ${formatTimestampId(res.timestamp)}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: CitruColors.danger,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: const Text(
+                          'Bukan Jeruk',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: CitruColors.dangerSoft,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: CitruColors.danger.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: CitruColors.danger.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.block_rounded,
+                        color: CitruColors.danger,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Objek yang terdeteksi bukan jeruk',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF7F1D1D),
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Filter AI offline CitruLens (skor kemiripan jeruk: ${citrusPct.toStringAsFixed(1)}%) mendeteksi bahwa foto ini bukan buah jeruk/lemon, sehingga analisis penyakit tidak dijalankan agar hasil tidak salah.',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: Color(0xFF7F1D1D),
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: _bulletList(
+                'Tips agar jeruk terdeteksi dengan tepat',
+                const [
+                  'Pastikan objek utama di tengah foto adalah buah jeruk, jeruk nipis, atau lemon.',
+                  'Dekatkan kamera sehingga buah jeruk memenuhi sebagian besar bingkai kuning.',
+                  'Gunakan pencahayaan terang dan fokus tajam pada permukaan kulit buah.',
+                  'Hindari memotret layar monitor, dinding, tangan saja, atau buah lain selain jeruk.',
+                ],
+                CitruColors.citrus,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                widget.onScanAgain?.call();
+              },
+              icon: const Icon(Icons.camera_alt_rounded),
+              label: const Text('Pindai Ulang Jeruk'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Kembali ke Beranda'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

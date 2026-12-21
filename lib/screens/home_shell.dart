@@ -102,14 +102,18 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _isAnalyzing = true);
     try {
       final result = await widget.classifier.classifyFile(file, source: source);
-      final saved = await widget.historyService.saveScan(result);
-      final updatedHistory = await widget.historyService.loadHistory();
+      var displayed = result;
+      var updatedHistory = _history;
+      if (result.isCitrus) {
+        displayed = await widget.historyService.saveScan(result);
+        updatedHistory = await widget.historyService.loadHistory();
+      }
       if (!mounted) return;
       setState(() {
         _history = updatedHistory;
         _isAnalyzing = false;
       });
-      _openResult(saved);
+      _openResult(displayed);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isAnalyzing = false);
@@ -123,14 +127,18 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _isAnalyzing = true);
     try {
       final result = await widget.classifier.classifyAsset(assetPath);
-      final saved = await widget.historyService.saveScan(result);
-      final updatedHistory = await widget.historyService.loadHistory();
+      var displayed = result;
+      var updatedHistory = _history;
+      if (result.isCitrus) {
+        displayed = await widget.historyService.saveScan(result);
+        updatedHistory = await widget.historyService.loadHistory();
+      }
       if (!mounted) return;
       setState(() {
         _history = updatedHistory;
         _isAnalyzing = false;
       });
-      _openResult(saved);
+      _openResult(displayed);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isAnalyzing = false);

@@ -5,17 +5,21 @@ Aplikasi mobile **Flutter (Android)** untuk **deteksi penyakit kulit jeruk secar
 ## Unduh & Pasang APK (Android)
 
 1. Buka halaman **Releases**: [CitruLens Releases](https://github.com/Yeoxin-dev/CitruLens/releases/latest)
-2. Unduh file **`CitruLens-v1.1.0.apk`** pada bagian **Assets** (untuk Android 7.0 / API 24 ke atas).
+2. Unduh file **`CitruLens-v1.2.0.apk`** pada bagian **Assets** (untuk Android 7.0 / API 24 ke atas).
 3. Buka file APK di HP Android Anda. Jika diminta, izinkan **Instal aplikasi tidak dikenal (Install unknown apps)** pada browser/file manager.
 4. Selesai! Aplikasi dapat langsung dipakai dalam **mode pesawat (offline)** tanpa koneksi internet.
 
+## Pipeline AI 2-Tahap Offline
+
+1. **Tahap 1 — Citrus Gatekeeper (`assets/models/citrus_gatekeeper.tflite`, `3,66 MB`):** Model MobileNetV2 ImageNet-1000 offline untuk memverifikasi apakah objek benar-benar **jeruk/lemon** atau bukan. Jika bukan jeruk, aplikasi langsung menampilkan **"Objek yang terdeteksi bukan jeruk"** tanpa memaksakan hasil penyakit.
+2. **Tahap 2 — Deteksi Penyakit (`assets/models/citrulens_model.tflite`, `4,64 MB`):** Model MobileNetV2 v2 bebas bias background untuk mengklasifikasi 5 kondisi kulit jeruk (`black_spot`, `canker`, `greening`, `healthy`, `rotten_mold`).
+
 ## Evaluasi Model v2 (Bebas Bias Background)
 
-- **Dataset v2:** 3.878 citra multi-view (`2.718` train / `592` val / `568` test) — gabungan potongan *close-up* kulit jeruk & jeruk utuh pada beragam latar belakang acak untuk seluruh 5 kelas.
+- **Filter Non-Jeruk (OOD):** **21/22 (95,5%)** buah/objek non-jeruk ditolak (`apple`, `banana`, dinding, kayu, layar gelap) dan **50/50 (100%)** foto jeruk segar/normal asli diterima.
+- **Dataset v2:** 3.878 citra multi-view (`2.718` train / `592` val / `568` test).
 - **Akurasi uji (TFLite FP16):** **98,1%** (`557/568` benar)
-- **Uji stres jeruk sehat pada 7 background (OOD):** **7/7 (100%)** — tidak lagi salah menebak CVPD!
-- **Uji foto jeruk segar/normal asli tanpa crop:** **30/30 (100%)**
-- **Ukuran model:** `4,64 MB` (`assets/models/citrulens_model.tflite`)
+- **Uji stres jeruk sehat pada 7 background (OOD):** **7/7 (100%)**
 
 ![CitruLens Confusion Matrix](ml/confusion_matrix.png)
 

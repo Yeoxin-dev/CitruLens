@@ -1,7 +1,7 @@
 name: citrulens
 description: "CitruLens - Aplikasi mobile offline untuk deteksi penyakit kulit jeruk menggunakan AI on-device (LiteRT / TFLite)."
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.10.0

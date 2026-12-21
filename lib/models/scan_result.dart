@@ -30,6 +30,8 @@ class ScanResult {
   final DateTime timestamp;
   final String source; // 'camera' | 'gallery' | 'sample'
   final String note;
+  final bool isCitrus;
+  final double citrusScore;
 
   const ScanResult({
     required this.id,
@@ -42,9 +44,11 @@ class ScanResult {
     required this.timestamp,
     required this.source,
     this.note = '',
+    this.isCitrus = true,
+    this.citrusScore = 1.0,
   });
 
-  bool get isLowConfidence => confidence < 0.55;
+  bool get isLowConfidence => isCitrus && confidence < 0.55;
 
   ScanResult copyWith({String? note, String? imagePath}) {
     return ScanResult(
@@ -58,6 +62,8 @@ class ScanResult {
       timestamp: timestamp,
       source: source,
       note: note ?? this.note,
+      isCitrus: isCitrus,
+      citrusScore: citrusScore,
     );
   }
 
@@ -72,6 +78,8 @@ class ScanResult {
         'timestamp': timestamp.toIso8601String(),
         'source': source,
         'note': note,
+        'isCitrus': isCitrus,
+        'citrusScore': citrusScore,
       };
 
   factory ScanResult.fromJson(Map<String, dynamic> json) => ScanResult(
@@ -87,5 +95,8 @@ class ScanResult {
         timestamp: DateTime.parse(json['timestamp'] as String),
         source: (json['source'] as String?) ?? 'gallery',
         note: (json['note'] as String?) ?? '',
+        isCitrus: (json['isCitrus'] as bool?) ??
+            (json['predictedLabel'] != 'not_citrus'),
+        citrusScore: (json['citrusScore'] as num?)?.toDouble() ?? 1.0,
       );
 }

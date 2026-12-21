@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:citrulens/main.dart';
 import 'package:citrulens/models/scan_result.dart';
+import 'package:citrulens/screens/result_screen.dart';
 import 'package:citrulens/services/classifier_service.dart';
 import 'package:citrulens/services/history_storage_service.dart';
 import 'package:flutter/material.dart';
@@ -102,5 +103,61 @@ void main() {
     );
     expect(find.text('Kanker Jeruk (Citrus Canker)'), findsOneWidget);
     expect(find.text('94%'), findsOneWidget);
+  });
+
+  testWidgets('ResultScreen shows non-citrus warning when object is not orange',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ResultScreen(
+                        result: ScanResult(
+                          id: 'nc_1',
+                          predictedLabel: 'not_citrus',
+                          confidence: 0.99,
+                          probabilities: const [],
+                          inferenceMs: 42,
+                          imagePath: 'assets/samples/sample_healthy.jpg',
+                          isAssetImage: true,
+                          timestamp: DateTime(2026, 12, 21, 10, 45),
+                          source: 'camera',
+                          isCitrus: false,
+                          citrusScore: 0.012,
+                        ),
+                        diseases: const [],
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Buka'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bukan Jeruk'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Objek yang terdeteksi bukan jeruk'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Objek yang terdeteksi bukan jeruk'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Pindai Ulang Jeruk'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Pindai Ulang Jeruk'), findsOneWidget);
   });
 }
