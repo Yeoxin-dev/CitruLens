@@ -773,7 +773,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Filter Gatekeeper v5 offline (kemiripan jeruk: ${citrusPct.toStringAsFixed(1)}%) menolak foto ini agar analisis penyakit tidak dijalankan pada objek asing atau gambar kurang jelas.',
+                  'Filter Gatekeeper v6 offline (kemiripan jeruk: ${citrusPct.toStringAsFixed(1)}%) menolak foto ini agar analisis penyakit tidak dijalankan pada objek asing atau gambar kurang jelas.',
                   style: const TextStyle(
                     fontSize: 13.5,
                     color: Color(0xFF7F1D1D),

@@ -359,7 +359,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Gatekeeper v5 + Model Daun/Buah berjalan offline',
+                    'Gatekeeper v6 + Model Daun/Buah berjalan offline',
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 13,

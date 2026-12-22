@@ -46,7 +46,7 @@ class LiteRtClassifierService implements CitrusClassifier {
   static const int inputSize = 224;
   static const double minTotalCitrus = 0.65;
   static const double maxOtherProb = 0.42;
-  static const double minMeanLuminance = 28.0;
+  static const double minMeanLuminance = 18.0;
   static const String rejectMessage =
       'Objek bukan daun/buah jeruk atau gambar kurang jelas, silakan foto ulang.';
 
@@ -283,7 +283,8 @@ class LiteRtClassifierService implements CitrusClassifier {
         isCitrus: false,
         citrusScore: 0.0,
         partType: 'other',
-        rejectionMessage: rejectMessage,
+        rejectionMessage:
+            'Gambar terlalu gelap (${prep.meanLuminance.round()}/255), silakan foto ulang di tempat terang.',
         meanLuminance: prep.meanLuminance,
       );
     }
@@ -440,6 +441,16 @@ class _PreprocessOutput {
   });
 }
 
+List<double> _pixelRgbOnWhite(img.Pixel pixel) {
+  final a = pixel.aNormalized.clamp(0.0, 1.0);
+  final invA = 1.0 - a;
+  return [
+    ((pixel.rNormalized * 255.0) * a + 255.0 * invA).clamp(0.0, 255.0),
+    ((pixel.gNormalized * 255.0) * a + 255.0 * invA).clamp(0.0, 255.0),
+    ((pixel.bNormalized * 255.0) * a + 255.0 * invA).clamp(0.0, 255.0),
+  ];
+}
+
 List<List<List<List<double>>>> _imageToTensor(img.Image resized) {
   const size = LiteRtClassifierService.inputSize;
   return [
@@ -447,14 +458,7 @@ List<List<List<List<double>>>> _imageToTensor(img.Image resized) {
       size,
       (y) => List.generate(
         size,
-        (x) {
-          final pixel = resized.getPixel(x, y);
-          return [
-            pixel.rNormalized * 255.0,
-            pixel.gNormalized * 255.0,
-            pixel.bNormalized * 255.0,
-          ];
-        },
+        (x) => _pixelRgbOnWhite(resized.getPixel(x, y)),
         growable: false,
       ),
       growable: false,
@@ -462,7 +466,18 @@ List<List<List<List<double>>>> _imageToTensor(img.Image resized) {
   ];
 }
 
-/// Top-level isolate function: decodes bytes, fixes EXIF orientation, and builds 3 views:
+/// Flattens transparent PNG/WebP images onto solid white before resizing/cropping
+/// so transparent cutouts (alpha=0) never turn pitch black RGB(0,0,0).
+img.Image _flattenAlphaOnWhite(img.Image src) {
+  if (src.numChannels < 4) return src;
+  final white = img.Image(width: src.width, height: src.height);
+  img.fill(white, color: img.ColorRgb8(255, 255, 255));
+  img.compositeImage(white, src);
+  return white;
+}
+
+/// Top-level isolate function: decodes bytes, fixes EXIF orientation, flattens alpha onto white,
+/// and builds 3 views:
 /// 1) aspect-preserving pad-to-square (never chops wide winged citrus leaves!)
 /// 2) square center-crop 100% (balanced framing)
 /// 3) square center-crop 75% (zooms onto round fruit when surrounded by orchard leaves!)
@@ -471,7 +486,7 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
   if (decoded == null) {
     throw const FormatException('File gambar tidak dapat dibaca.');
   }
-  final oriented = img.bakeOrientation(decoded);
+  final oriented = _flattenAlphaOnWhite(img.bakeOrientation(decoded));
   final w = oriented.width;
   final h = oriented.height;
   final isSquareish = (max(w, h) / max(1, min(w, h))) < 1.12;
@@ -514,14 +529,12 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
   );
   final zoomTensor = _imageToTensor(zoomResized);
 
-  // Mean luminance from center view
+  // Mean luminance from alpha-flattened center view
   double lumSum = 0.0;
   for (var y = 0; y < LiteRtClassifierService.inputSize; y++) {
     for (var x = 0; x < LiteRtClassifierService.inputSize; x++) {
-      final p = centerResized.getPixel(x, y);
-      lumSum += 0.299 * (p.rNormalized * 255.0) +
-          0.587 * (p.gNormalized * 255.0) +
-          0.114 * (p.bNormalized * 255.0);
+      final rgb = _pixelRgbOnWhite(centerResized.getPixel(x, y));
+      lumSum += 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
     }
   }
   final meanLum = lumSum /
@@ -542,11 +555,11 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
   double rSum = 0, gSum = 0, bSum = 0;
   int sampleN = 0;
   for (var x = 0; x < w; x += max(1, w ~/ 16)) {
-    final top = oriented.getPixel(x, 0);
-    final bot = oriented.getPixel(x, h - 1);
-    rSum += top.rNormalized * 255.0 + bot.rNormalized * 255.0;
-    gSum += top.gNormalized * 255.0 + bot.gNormalized * 255.0;
-    bSum += top.bNormalized * 255.0 + bot.bNormalized * 255.0;
+    final top = _pixelRgbOnWhite(oriented.getPixel(x, 0));
+    final bot = _pixelRgbOnWhite(oriented.getPixel(x, h - 1));
+    rSum += top[0] + bot[0];
+    gSum += top[1] + bot[1];
+    bSum += top[2] + bot[2];
     sampleN += 2;
   }
   final bgR = (rSum / max(1, sampleN)).round().clamp(0, 255).toInt();

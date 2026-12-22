@@ -204,7 +204,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Gatekeeper v5 (tahan latar kebun & buah hijau) otomatis mengenali daun jeruk (primer), buah jeruk (sekunder), atau menolak benda asing offline.',
+                    'Gatekeeper v6 (tahan latar kebun, putih & buah hijau) otomatis mengenali daun jeruk (primer), buah jeruk (sekunder), atau menolak benda asing offline.',
                     style: TextStyle(
                       color: Color(0xFFD1DBD5),
                       fontSize: 13,
