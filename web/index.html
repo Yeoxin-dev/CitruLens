@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="CitruLens - Aplikasi deteksi penyakit daun dan buah jeruk berbasis AI on-device (Google LiteRT / TFLite) langsung di browser.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#143829">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CitruLens">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>CitruLens — Deteksi Penyakit Jeruk AI</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #ECE9E0;
+      overflow: hidden;
+    }
+    #loading-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #F7F6F1;
+      color: #143829;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      z-index: 9999;
+      transition: opacity 0.28s ease;
+    }
+    #loading-splash img {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(20, 56, 41, 0.14);
+    }
+    #loading-splash .title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+    }
+    #loading-splash .sub {
+      font-size: 13px;
+      color: #5A6860;
+      margin-top: 6px;
+    }
+    #loading-splash .bar {
+      margin-top: 18px;
+      width: 140px;
+      height: 4px;
+      border-radius: 999px;
+      background: #E5E1D6;
+      overflow: hidden;
+    }
+    #loading-splash .bar::after {
+      content: "";
+      display: block;
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: #F06A1A;
+      animation: slide 1.1s infinite ease-in-out;
+    }
+    @keyframes slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(320%); }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading-splash">
+    <img src="icons/Icon-192.png" alt="CitruLens" />
+    <div class="title">CitruLens</div>
+    <div class="sub">Memuat aplikasi &amp; model AI…</div>
+    <div class="bar"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading-splash');
+      if (el) {
+        el.style.opacity = '0';
+        setTimeout(function () { el.remove(); }, 300);
+      }
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

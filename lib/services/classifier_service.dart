@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -13,11 +12,16 @@ abstract class CitrusClassifier {
   List<String> get labels;
   List<String> get leafLabels;
   Future<void> initialize();
-  Future<ScanResult> classifyFile(File file, {required String source});
+  Future<ScanResult> classifyBytes(
+    Uint8List bytes, {
+    required String imagePath,
+    required String source,
+  });
   Future<ScanResult> classifyAsset(String assetPath);
-  Future<ScanResult> confirmWithFruit(
+  Future<ScanResult> confirmWithFruitBytes(
     ScanResult primaryLeaf,
-    File fruitFile, {
+    Uint8List fruitBytes, {
+    required String fruitPath,
     required String source,
   });
   void dispose();
@@ -91,17 +95,21 @@ class LiteRtClassifierService implements CitrusClassifier {
           .where((e) => e.isNotEmpty)
           .toList();
 
+      if (kIsWeb) {
+        await initializeWeb();
+      }
+      final options = kIsWeb ? null : (InterpreterOptions()..threads = 4);
       _gatekeeperInterpreter = await Interpreter.fromAsset(
         gatekeeperAssetPath,
-        options: InterpreterOptions()..threads = 4,
+        options: options,
       );
       _leafInterpreter = await Interpreter.fromAsset(
         leafModelAssetPath,
-        options: InterpreterOptions()..threads = 4,
+        options: options,
       );
       _fruitInterpreter = await Interpreter.fromAsset(
         fruitModelAssetPath,
-        options: InterpreterOptions()..threads = 4,
+        options: options,
       );
       _isReady = true;
       _loadError = null;
@@ -113,11 +121,14 @@ class LiteRtClassifierService implements CitrusClassifier {
   }
 
   @override
-  Future<ScanResult> classifyFile(File file, {required String source}) async {
-    final bytes = await file.readAsBytes();
+  Future<ScanResult> classifyBytes(
+    Uint8List bytes, {
+    required String imagePath,
+    required String source,
+  }) {
     return _classifyBytes(
       bytes,
-      imagePath: file.path,
+      imagePath: imagePath,
       isAssetImage: false,
       source: source,
     );
@@ -136,12 +147,17 @@ class LiteRtClassifierService implements CitrusClassifier {
   }
 
   @override
-  Future<ScanResult> confirmWithFruit(
+  Future<ScanResult> confirmWithFruitBytes(
     ScanResult primaryLeaf,
-    File fruitFile, {
+    Uint8List fruitBytes, {
+    required String fruitPath,
     required String source,
   }) async {
-    final fruitScan = await classifyFile(fruitFile, source: source);
+    final fruitScan = await classifyBytes(
+      fruitBytes,
+      imagePath: fruitPath,
+      source: source,
+    );
     if (!fruitScan.isCitrus) {
       return fruitScan;
     }

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -6,7 +6,8 @@ import '../theme/app_theme.dart';
 class ScannerScreen extends StatefulWidget {
   final bool isActive;
   final bool isAnalyzing;
-  final Future<void> Function(File file, String source) onImageCaptured;
+  final Future<void> Function(Uint8List bytes, String path, String source)
+      onImageCaptured;
   final VoidCallback onPickGallery;
   final VoidCallback onPickCameraFallback;
 
@@ -95,7 +96,9 @@ class _ScannerScreenState extends State<ScannerScreen>
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
       await controller.initialize();
-      await controller.setFlashMode(FlashMode.off);
+      try {
+        await controller.setFlashMode(FlashMode.off);
+      } catch (_) {}
 
       if (!mounted) {
         await controller.dispose();
@@ -140,8 +143,9 @@ class _ScannerScreenState extends State<ScannerScreen>
     if (c == null || !c.value.isInitialized || widget.isAnalyzing) return;
     try {
       final xfile = await c.takePicture();
+      final bytes = await xfile.readAsBytes();
       if (!mounted) return;
-      await widget.onImageCaptured(File(xfile.path), 'camera');
+      await widget.onImageCaptured(bytes, xfile.path, 'camera');
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

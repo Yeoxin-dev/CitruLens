@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:citrulens/main.dart';
 import 'package:citrulens/models/scan_result.dart';
@@ -54,14 +54,19 @@ class _FakeClassifier implements CitrusClassifier {
   }
 
   @override
-  Future<ScanResult> classifyFile(File file, {required String source}) {
+  Future<ScanResult> classifyBytes(
+    Uint8List bytes, {
+    required String imagePath,
+    required String source,
+  }) {
     return classifyAsset('assets/samples/sample_leaf_canker.jpg');
   }
 
   @override
-  Future<ScanResult> confirmWithFruit(
+  Future<ScanResult> confirmWithFruitBytes(
     ScanResult primaryLeaf,
-    File fruitFile, {
+    Uint8List fruitBytes, {
+    required String fruitPath,
     required String source,
   }) async {
     return ScanResult(

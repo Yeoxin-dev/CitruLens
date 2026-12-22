@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
+import '../services/platform_store.dart';
 import '../theme/app_theme.dart';
 
 class ScanImage extends StatelessWidget {
@@ -29,12 +29,24 @@ class ScanImage extends StatelessWidget {
         errorBuilder: (_, _, _) => _fallback(),
       );
     }
-    return Image.file(
-      File(path),
+    if (path.startsWith('data:') ||
+        path.startsWith('blob:') ||
+        path.startsWith('http://') ||
+        path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: fit,
+        width: width,
+        height: height,
+        errorBuilder: (_, _, _) => _fallback(),
+      );
+    }
+    return buildPlatformFileImage(
+      path,
       fit: fit,
       width: width,
       height: height,
-      errorBuilder: (_, _, _) => _fallback(),
+      errorBuilder: _fallback,
     );
   }
 

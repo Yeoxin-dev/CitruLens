@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -86,8 +86,10 @@ class _HomeShellState extends State<HomeShell> {
         imageQuality: 92,
       );
       if (picked == null) return;
-      await _analyzeFile(
-        File(picked.path),
+      final bytes = await picked.readAsBytes();
+      await _analyzeBytes(
+        bytes,
+        picked.path,
         source == ImageSource.camera ? 'camera' : 'gallery',
       );
     } catch (e) {
@@ -98,14 +100,25 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _analyzeFile(File file, String source) async {
+  Future<void> _analyzeBytes(
+    Uint8List bytes,
+    String imagePath,
+    String source,
+  ) async {
     setState(() => _isAnalyzing = true);
     try {
-      final result = await widget.classifier.classifyFile(file, source: source);
+      final result = await widget.classifier.classifyBytes(
+        bytes,
+        imagePath: imagePath,
+        source: source,
+      );
       var displayed = result;
       var updatedHistory = _history;
       if (result.isCitrus) {
-        displayed = await widget.historyService.saveScan(result);
+        displayed = await widget.historyService.saveScan(
+          result,
+          imageBytes: bytes,
+        );
         updatedHistory = await widget.historyService.loadHistory();
       }
       if (!mounted) return;
@@ -160,16 +173,21 @@ class _HomeShellState extends State<HomeShell> {
         imageQuality: 92,
       );
       if (picked == null) return null;
+      final bytes = await picked.readAsBytes();
       if (mounted) setState(() => _isAnalyzing = true);
-      final combined = await widget.classifier.confirmWithFruit(
+      final combined = await widget.classifier.confirmWithFruitBytes(
         primaryLeaf,
-        File(picked.path),
+        bytes,
+        fruitPath: picked.path,
         source: source == ImageSource.camera ? 'camera' : 'gallery',
       );
       var displayed = combined;
       var updatedHistory = _history;
       if (combined.isCitrus) {
-        displayed = await widget.historyService.saveScan(combined);
+        displayed = await widget.historyService.saveScan(
+          combined,
+          secondaryFruitBytes: bytes,
+        );
         updatedHistory = await widget.historyService.loadHistory();
       }
       if (!mounted) return null;
@@ -292,7 +310,7 @@ class _HomeShellState extends State<HomeShell> {
               ScannerScreen(
                 isActive: _tabIndex == 1,
                 isAnalyzing: _isAnalyzing,
-                onImageCaptured: _analyzeFile,
+                onImageCaptured: _analyzeBytes,
                 onPickGallery: () => _pickImage(ImageSource.gallery),
                 onPickCameraFallback: () => _pickImage(ImageSource.camera),
               ),

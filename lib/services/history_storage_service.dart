@@ -1,13 +1,15 @@
 import 'dart:convert';
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/scan_result.dart';
+import 'platform_store.dart';
 
 class HistoryStorageService {
   static const String _historyKey = 'citrulens_scan_history_v1';
   static const int _maxEntries = 60;
+  static const int _maxWebEntries = 18;
 
   Future<List<ScanResult>> loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
@@ -25,64 +27,79 @@ class HistoryStorageService {
     return results;
   }
 
-  /// Copies non-asset photos to the app's private offline documents folder
+  /// On native: copies non-asset photos to the app's private offline documents folder
   /// so scan history thumbnails persist permanently even if temp cache is cleared.
-  Future<ScanResult> saveScan(ScanResult result) async {
+  /// On web: encodes a compact resized JPEG data URL so history persists in localStorage.
+  Future<ScanResult> saveScan(
+    ScanResult result, {
+    Uint8List? imageBytes,
+    Uint8List? secondaryFruitBytes,
+  }) async {
     var stored = result;
     if (!result.isAssetImage) {
-      try {
-        final srcFile = File(result.imagePath);
-        if (await srcFile.exists()) {
-          final docsDir = await getApplicationDocumentsDirectory();
-          final scansDir = Directory('${docsDir.path}/scans');
-          if (!await scansDir.exists()) {
-            await scansDir.create(recursive: true);
-          }
-          final ext = result.imagePath.toLowerCase().endsWith('.png')
-              ? '.png'
-              : '.jpg';
-          final destPath = '${scansDir.path}/scan_${result.id}$ext';
-          if (srcFile.path != destPath) {
-            await srcFile.copy(destPath);
-            stored = stored.copyWith(imagePath: destPath);
+      if (kIsWeb) {
+        if (imageBytes != null && !result.imagePath.startsWith('data:')) {
+          final dataUrl = _encodeThumbnailDataUrl(imageBytes);
+          if (dataUrl != null) {
+            stored = stored.copyWith(imagePath: dataUrl);
           }
         }
-      } catch (_) {
-        // Fallback to original path if copying fails
+      } else {
+        final destPath = await persistScanFile(result.imagePath, result.id);
+        if (destPath != null) {
+          stored = stored.copyWith(imagePath: destPath);
+        }
       }
     }
     if (result.secondaryFruitImagePath != null &&
         !result.secondaryFruitIsAsset) {
-      try {
-        final secFile = File(result.secondaryFruitImagePath!);
-        if (await secFile.exists()) {
-          final docsDir = await getApplicationDocumentsDirectory();
-          final scansDir = Directory('${docsDir.path}/scans');
-          if (!await scansDir.exists()) {
-            await scansDir.create(recursive: true);
-          }
-          final ext = result.secondaryFruitImagePath!
-                  .toLowerCase()
-                  .endsWith('.png')
-              ? '.png'
-              : '.jpg';
-          final destPath = '${scansDir.path}/scan_${result.id}_fruit$ext';
-          if (secFile.path != destPath) {
-            await secFile.copy(destPath);
-            stored = stored.copyWith(secondaryFruitImagePath: destPath);
+      if (kIsWeb) {
+        if (secondaryFruitBytes != null &&
+            !result.secondaryFruitImagePath!.startsWith('data:')) {
+          final dataUrl = _encodeThumbnailDataUrl(secondaryFruitBytes);
+          if (dataUrl != null) {
+            stored = stored.copyWith(secondaryFruitImagePath: dataUrl);
           }
         }
-      } catch (_) {}
+      } else {
+        final destPath = await persistScanFile(
+          result.secondaryFruitImagePath!,
+          result.id,
+          isSecondary: true,
+        );
+        if (destPath != null) {
+          stored = stored.copyWith(secondaryFruitImagePath: destPath);
+        }
+      }
     }
 
     final current = await loadHistory();
     final filtered = current.where((e) => e.id != stored.id).toList();
     filtered.insert(0, stored);
-    if (filtered.length > _maxEntries) {
-      filtered.removeRange(_maxEntries, filtered.length);
+    final limit = kIsWeb ? _maxWebEntries : _maxEntries;
+    if (filtered.length > limit) {
+      filtered.removeRange(limit, filtered.length);
     }
     await _persist(filtered);
     return stored;
+  }
+
+  String? _encodeThumbnailDataUrl(Uint8List bytes) {
+    try {
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) return null;
+      final oriented = img.bakeOrientation(decoded);
+      final maxSide = 360;
+      final resized = (oriented.width > maxSide || oriented.height > maxSide)
+          ? (oriented.width >= oriented.height
+              ? img.copyResize(oriented, width: maxSide)
+              : img.copyResize(oriented, height: maxSide))
+          : oriented;
+      final jpg = img.encodeJpg(resized, quality: 72);
+      return 'data:image/jpeg;base64,${base64Encode(jpg)}';
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> updateNote(String id, String note) async {
@@ -97,26 +114,18 @@ class HistoryStorageService {
     final current = await loadHistory();
     current.removeWhere((e) => e.id == result.id);
     await _persist(current);
-    if (!result.isAssetImage) {
-      try {
-        final f = File(result.imagePath);
-        if (await f.exists() && f.path.contains('/scans/')) {
-          await f.delete();
-        }
-      } catch (_) {}
+    if (!kIsWeb && !result.isAssetImage) {
+      await deleteLocalScanFile(result.imagePath);
     }
   }
 
   Future<void> clearAll() async {
     final current = await loadHistory();
-    for (final item in current) {
-      if (!item.isAssetImage) {
-        try {
-          final f = File(item.imagePath);
-          if (await f.exists() && f.path.contains('/scans/')) {
-            await f.delete();
-          }
-        } catch (_) {}
+    if (!kIsWeb) {
+      for (final item in current) {
+        if (!item.isAssetImage) {
+          await deleteLocalScanFile(item.imagePath);
+        }
       }
     }
     final prefs = await SharedPreferences.getInstance();
@@ -126,6 +135,16 @@ class HistoryStorageService {
   Future<void> _persist(List<ScanResult> list) async {
     final prefs = await SharedPreferences.getInstance();
     final encoded = list.map((e) => jsonEncode(e.toJson())).toList();
-    await prefs.setStringList(_historyKey, encoded);
+    try {
+      await prefs.setStringList(_historyKey, encoded);
+    } catch (_) {
+      // Fallback for tight browser localStorage quota: keep fewer entries
+      if (list.length > 5) {
+        await prefs.setStringList(
+          _historyKey,
+          encoded.take(5).toList(),
+        );
+      }
+    }
   }
 }
