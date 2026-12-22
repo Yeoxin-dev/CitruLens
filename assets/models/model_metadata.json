@@ -1,8 +1,8 @@
 {
-  "model_name": "CitruLens MobileNetV2 v3 (DHash-Dedup + Real-BG Invariant)",
-  "version": "3.0.0",
+  "model_name": "CitruLens v2.0 (Gatekeeper v4 + Leaf v1 + Fruit v3)",
+  "version": "2.0.0",
   "architecture": "MobileNetV2 (alpha=1.0, real photo BG compositing + cosine LR + top-45 fine-tune)",
-  "format": "TensorFlow Lite / LiteRT (FP16 Quantized)",
+  "format": "LiteRT / TFLite (Dyn-INT8 + FP16, XNNPACK OK)",
   "input_size": [
     224,
     224,
@@ -16,7 +16,7 @@
     "healthy",
     "rotten_mold"
   ],
-  "file_size_mb": 4.72,
+  "file_size_mb": 7.03,
   "test_accuracy_keras": 0.9713,
   "test_accuracy_tflite": 0.9713,
   "ood_clean_orange_pass": "6/7",
@@ -160,36 +160,28 @@
     }
   },
   "gatekeeper": {
-    "model_name": "CitruLens Citrus Gatekeeper v3",
-    "architecture": "MobileNetV2 (alpha=0.75, binary citrus vs not_citrus)",
-    "file_size_mb": 2.91,
-    "test_accuracy": 0.993,
-    "classification_report": {
-      "citrus": {
-        "precision": 0.9971830985915493,
-        "recall": 0.9915966386554622,
-        "f1-score": 0.9943820224719101,
-        "support": 357.0
-      },
-      "not_citrus": {
-        "precision": 0.986046511627907,
-        "recall": 0.9953051643192489,
-        "f1-score": 0.9906542056074766,
-        "support": 213.0
-      },
-      "accuracy": 0.9929824561403509,
-      "macro avg": {
-        "precision": 0.9916148051097282,
-        "recall": 0.9934509014873556,
-        "f1-score": 0.9925181140396934,
-        "support": 570.0
-      },
-      "weighted avg": {
-        "precision": 0.9930215318840829,
-        "recall": 0.9929824561403509,
-        "f1-score": 0.9929889961699375,
-        "support": 570.0
-      }
+    "model_name": "CitruLens Stage 1 Gatekeeper v4 (MobileNetV3-Small)",
+    "architecture": "MobileNetV3-Small Dynamic-Range INT8 (3 classes: citrus_fruit, citrus_leaf, other_object)",
+    "file_size_mb": 1.15,
+    "threshold": 0.75,
+    "test_accuracy": 0.9843,
+    "fpr_at_075": 0.0032,
+    "non_citrus_sanity_test": {
+      "total": 16,
+      "rejected_at_0.75": 16
     }
+  },
+  "leaf_model": {
+    "model_name": "CitruLens Citrus Leaf Disease v1 (MobileNetV3-Small Dynamic-Range INT8)",
+    "classes": [
+      "black_spot",
+      "canker",
+      "greening",
+      "healthy"
+    ],
+    "file_size_mb": 1.16,
+    "test_bg_accuracy": 0.7982,
+    "test_raw_accuracy": 0.8349,
+    "cpu_latency_ms": 6.2
   }
 }

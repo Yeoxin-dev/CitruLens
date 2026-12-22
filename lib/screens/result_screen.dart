@@ -9,6 +9,8 @@ class ResultScreen extends StatefulWidget {
   final ScanResult result;
   final List<DiseaseInfo> diseases;
   final Future<void> Function(String id, String note)? onSaveNote;
+  final Future<void> Function(ScanResult primaryLeaf, bool useCamera)?
+      onConfirmWithFruit;
   final VoidCallback? onScanAgain;
 
   const ResultScreen({
@@ -16,6 +18,7 @@ class ResultScreen extends StatefulWidget {
     required this.result,
     required this.diseases,
     this.onSaveNote,
+    this.onConfirmWithFruit,
     this.onScanAgain,
   });
 
@@ -147,13 +150,19 @@ class _ResultScreenState extends State<ResultScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.62),
+                          color: Colors.black.withValues(alpha: 0.66),
                           borderRadius: BorderRadius.circular(99),
                         ),
-                        child: const Text(
-                          '100% Offline',
+                        child: Text(
+                          res.isConfirmedWithFruit
+                              ? 'Daun + Buah'
+                              : (res.isLeaf ? 'Daun (Primer)' : 'Buah (Sekunder)'),
                           style: TextStyle(
-                            color: Color(0xFF86EFAC),
+                            color: res.isConfirmedWithFruit
+                                ? const Color(0xFF86EFAC)
+                                : (res.isLeaf
+                                    ? const Color(0xFFA7F3D0)
+                                    : const Color(0xFFFDE68A)),
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -165,7 +174,16 @@ class _ResultScreenState extends State<ResultScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+
+          // Leaf-primary -> Fruit-secondary confirmation / fusion card
+          if (res.isLeaf && !res.isConfirmedWithFruit)
+            _buildConfirmFruitPrompt(res)
+          else if (res.isConfirmedWithFruit)
+            _buildFusionSummaryCard(res)
+          else if (res.isFruit)
+            _buildFruitOnlyTipCard(),
+          const SizedBox(height: 12),
 
           // Low confidence advisory
           if (res.isLowConfidence) ...[
@@ -739,14 +757,15 @@ class _ResultScreenState extends State<ResultScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Objek yang terdeteksi bukan jeruk',
-                        style: TextStyle(
-                          fontSize: 18,
+                        res.rejectionMessage ??
+                            'Objek bukan daun/buah jeruk atau gambar kurang jelas, silakan foto ulang.',
+                        style: const TextStyle(
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF7F1D1D),
-                          height: 1.2,
+                          height: 1.25,
                         ),
                       ),
                     ),
@@ -754,7 +773,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Filter AI offline CitruLens (skor kemiripan jeruk: ${citrusPct.toStringAsFixed(1)}%) mendeteksi bahwa foto ini bukan buah jeruk/lemon, sehingga analisis penyakit tidak dijalankan agar hasil tidak salah.',
+                  'Filter Gatekeeper v4 offline (kemiripan jeruk: ${citrusPct.toStringAsFixed(1)}%) menolak foto ini agar analisis penyakit tidak dijalankan pada objek asing atau gambar kurang jelas.',
                   style: const TextStyle(
                     fontSize: 13.5,
                     color: Color(0xFF7F1D1D),
@@ -769,12 +788,12 @@ class _ResultScreenState extends State<ResultScreen> {
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: _bulletList(
-                'Tips agar jeruk terdeteksi dengan tepat',
+                'Tips agar daun atau buah jeruk terdeteksi tepat',
                 const [
-                  'Pastikan objek utama di tengah foto adalah buah jeruk, jeruk nipis, atau lemon.',
-                  'Dekatkan kamera sehingga buah jeruk memenuhi sebagian besar bingkai kuning.',
-                  'Gunakan pencahayaan terang dan fokus tajam pada permukaan kulit buah.',
-                  'Hindari memotret layar monitor, dinding, tangan saja, atau buah lain selain jeruk.',
+                  'Prioritaskan memotret satu lembar daun jeruk (deteksi primer) atau satu buah jeruk (konfirmasi sekunder).',
+                  'Pastikan daun/buah memenuhi sebagian besar bingkai kamera dan fokus tajam.',
+                  'Gunakan pencahayaan cukup — hindari foto terlalu gelap, silau, atau blur.',
+                  'Hindari memotret daun tanaman lain, apel/pisang, bola, layar, atau lantai.',
                 ],
                 CitruColors.citrus,
               ),
@@ -789,7 +808,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 widget.onScanAgain?.call();
               },
               icon: const Icon(Icons.camera_alt_rounded),
-              label: const Text('Pindai Ulang Jeruk'),
+              label: const Text('Foto Ulang Daun / Buah Jeruk'),
             ),
           ),
           const SizedBox(height: 10),
@@ -798,6 +817,206 @@ class _ResultScreenState extends State<ResultScreen> {
             child: OutlinedButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Kembali ke Beranda'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConfirmFruitPrompt(ScanResult res) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: CitruColors.emeraldSoft,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: CitruColors.emerald.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.eco_rounded, color: CitruColors.emerald, size: 20),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Tahap 1 (Primer): Analisis Daun Selesai',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: CitruColors.forest,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Lanjutkan konfirmasi dengan memotret buah jeruk dari pohon yang sama (bobot gabungan: Daun 65% + Buah 35%) untuk akurasi diagnosis lebih tinggi.',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF1E3A2F),
+              height: 1.4,
+            ),
+          ),
+          if (widget.onConfirmWithFruit != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => widget.onConfirmWithFruit!(res, true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: CitruColors.forest,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    icon: const Icon(Icons.camera_alt_rounded, size: 17),
+                    label: const Text(
+                      'Foto Buah',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => widget.onConfirmWithFruit!(res, false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: CitruColors.forest,
+                      side: BorderSide(
+                        color: CitruColors.forest.withValues(alpha: 0.35),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    icon: const Icon(Icons.photo_library_outlined, size: 17),
+                    label: const Text(
+                      'Galeri Buah',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFusionSummaryCard(ScanResult res) {
+    final agreed = res.agreementStatus == 'agreed';
+    final isRot = res.agreementStatus == 'fruit_only_rot';
+    final bg = agreed
+        ? CitruColors.emeraldSoft
+        : (isRot ? CitruColors.dangerSoft : CitruColors.amberSoft);
+    final fg = agreed
+        ? CitruColors.forest
+        : (isRot ? CitruColors.danger : const Color(0xFF92400E));
+    final title = agreed
+        ? 'Terkonfirmasi Cocok (Daun & Buah)'
+        : (isRot
+            ? 'Buah Terdeteksi Busuk Pascapanen'
+            : 'Perlu Inspeksi Lanjut (Indikasi Berbeda)');
+    final fruitDis = res.secondaryFruitLabel != null
+        ? _diseaseFor(res.secondaryFruitLabel!)
+        : null;
+    final fruitPct = ((res.secondaryFruitConfidence ?? 0) * 100).round();
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: fg.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                agreed
+                    ? Icons.verified_rounded
+                    : (isRot
+                        ? Icons.warning_amber_rounded
+                        : Icons.fact_check_outlined),
+                color: fg,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (res.secondaryFruitImagePath != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: ScanImage(
+                      path: res.secondaryFruitImagePath!,
+                      isAsset: res.secondaryFruitIsAsset,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Text(
+                  isRot
+                      ? 'Buah menunjukkan ${fruitDis?.shortName ?? "busuk/jamur"} ($fruitPct%). Segera pisahkan buah busuk dari hasil panen.'
+                      : 'Konfirmasi buah sekunder: ${fruitDis?.shortName ?? "-"} ($fruitPct%). Hasil akhir dihitung dari gabungan Daun 65% + Buah 35%.',
+                  style: TextStyle(fontSize: 12.5, color: fg, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFruitOnlyTipCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: CitruColors.citrusSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: CitruColors.citrus.withValues(alpha: 0.25),
+        ),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, color: CitruColors.citrus, size: 19),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Terdeteksi sebagai foto buah (sekunder). Untuk diagnosis awal penyakit pohon seperti CVPD/Kanker, disarankan memindai daun jeruk terlebih dahulu.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Color(0xFF7C2D12),
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
             ),
           ),
         ],

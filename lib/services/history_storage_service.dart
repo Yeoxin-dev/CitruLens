@@ -44,12 +44,35 @@ class HistoryStorageService {
           final destPath = '${scansDir.path}/scan_${result.id}$ext';
           if (srcFile.path != destPath) {
             await srcFile.copy(destPath);
-            stored = result.copyWith(imagePath: destPath);
+            stored = stored.copyWith(imagePath: destPath);
           }
         }
       } catch (_) {
         // Fallback to original path if copying fails
       }
+    }
+    if (result.secondaryFruitImagePath != null &&
+        !result.secondaryFruitIsAsset) {
+      try {
+        final secFile = File(result.secondaryFruitImagePath!);
+        if (await secFile.exists()) {
+          final docsDir = await getApplicationDocumentsDirectory();
+          final scansDir = Directory('${docsDir.path}/scans');
+          if (!await scansDir.exists()) {
+            await scansDir.create(recursive: true);
+          }
+          final ext = result.secondaryFruitImagePath!
+                  .toLowerCase()
+                  .endsWith('.png')
+              ? '.png'
+              : '.jpg';
+          final destPath = '${scansDir.path}/scan_${result.id}_fruit$ext';
+          if (secFile.path != destPath) {
+            await secFile.copy(destPath);
+            stored = stored.copyWith(secondaryFruitImagePath: destPath);
+          }
+        }
+      } catch (_) {}
     }
 
     final current = await loadHistory();

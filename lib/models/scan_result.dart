@@ -32,6 +32,15 @@ class ScanResult {
   final String note;
   final bool isCitrus;
   final double citrusScore;
+  final String partType; // 'leaf' | 'fruit' | 'other'
+  final bool isConfirmedWithFruit;
+  final String? secondaryFruitLabel;
+  final double? secondaryFruitConfidence;
+  final String? secondaryFruitImagePath;
+  final bool secondaryFruitIsAsset;
+  final String agreementStatus; // 'none' | 'agreed' | 'mixed' | 'fruit_only_rot'
+  final String? rejectionMessage;
+  final double? meanLuminance;
 
   const ScanResult({
     required this.id,
@@ -46,11 +55,26 @@ class ScanResult {
     this.note = '',
     this.isCitrus = true,
     this.citrusScore = 1.0,
+    this.partType = 'fruit',
+    this.isConfirmedWithFruit = false,
+    this.secondaryFruitLabel,
+    this.secondaryFruitConfidence,
+    this.secondaryFruitImagePath,
+    this.secondaryFruitIsAsset = false,
+    this.agreementStatus = 'none',
+    this.rejectionMessage,
+    this.meanLuminance,
   });
 
+  bool get isLeaf => partType == 'leaf';
+  bool get isFruit => partType == 'fruit';
   bool get isLowConfidence => isCitrus && confidence < 0.55;
 
-  ScanResult copyWith({String? note, String? imagePath}) {
+  ScanResult copyWith({
+    String? note,
+    String? imagePath,
+    String? secondaryFruitImagePath,
+  }) {
     return ScanResult(
       id: id,
       predictedLabel: predictedLabel,
@@ -64,6 +88,16 @@ class ScanResult {
       note: note ?? this.note,
       isCitrus: isCitrus,
       citrusScore: citrusScore,
+      partType: partType,
+      isConfirmedWithFruit: isConfirmedWithFruit,
+      secondaryFruitLabel: secondaryFruitLabel,
+      secondaryFruitConfidence: secondaryFruitConfidence,
+      secondaryFruitImagePath:
+          secondaryFruitImagePath ?? this.secondaryFruitImagePath,
+      secondaryFruitIsAsset: secondaryFruitIsAsset,
+      agreementStatus: agreementStatus,
+      rejectionMessage: rejectionMessage,
+      meanLuminance: meanLuminance,
     );
   }
 
@@ -80,6 +114,15 @@ class ScanResult {
         'note': note,
         'isCitrus': isCitrus,
         'citrusScore': citrusScore,
+        'partType': partType,
+        'isConfirmedWithFruit': isConfirmedWithFruit,
+        'secondaryFruitLabel': secondaryFruitLabel,
+        'secondaryFruitConfidence': secondaryFruitConfidence,
+        'secondaryFruitImagePath': secondaryFruitImagePath,
+        'secondaryFruitIsAsset': secondaryFruitIsAsset,
+        'agreementStatus': agreementStatus,
+        'rejectionMessage': rejectionMessage,
+        'meanLuminance': meanLuminance,
       };
 
   factory ScanResult.fromJson(Map<String, dynamic> json) => ScanResult(
@@ -98,5 +141,17 @@ class ScanResult {
         isCitrus: (json['isCitrus'] as bool?) ??
             (json['predictedLabel'] != 'not_citrus'),
         citrusScore: (json['citrusScore'] as num?)?.toDouble() ?? 1.0,
+        partType: (json['partType'] as String?) ??
+            ((json['predictedLabel'] == 'not_citrus') ? 'other' : 'fruit'),
+        isConfirmedWithFruit: (json['isConfirmedWithFruit'] as bool?) ?? false,
+        secondaryFruitLabel: json['secondaryFruitLabel'] as String?,
+        secondaryFruitConfidence:
+            (json['secondaryFruitConfidence'] as num?)?.toDouble(),
+        secondaryFruitImagePath: json['secondaryFruitImagePath'] as String?,
+        secondaryFruitIsAsset:
+            (json['secondaryFruitIsAsset'] as bool?) ?? false,
+        agreementStatus: (json['agreementStatus'] as String?) ?? 'none',
+        rejectionMessage: json['rejectionMessage'] as String?,
+        meanLuminance: (json['meanLuminance'] as num?)?.toDouble(),
       );
 }

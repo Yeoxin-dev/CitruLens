@@ -135,15 +135,17 @@ class ModelInfoSheet extends StatelessWidget {
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
-                              _specRow('Tahap 1 (Filter)', 'Gatekeeper v3 Biner (99.3%, 2.9 MB)'),
+                              _specRow('Tahap 1 (Gatekeeper v4)', 'MobileNetV3-S INT8 (98.4%, 1.15 MB)'),
                               _divider(),
-                              _specRow('Tahap 2 (Penyakit)', 'MobileNetV2 v3 (dhash-dedup, 4.7 MB)'),
+                              _specRow('Tahap 2a (Daun Primer)', 'MobileNetV3-S INT8 (79.8–83.5%, 1.16 MB)'),
                               _divider(),
-                              _specRow('Runtime Mobile', info.format),
+                              _specRow('Tahap 2b (Buah Sekunder)', 'MobileNetV2 v3 FP16 (97.1%, 4.72 MB)'),
+                              _divider(),
+                              _specRow('Runtime Mobile', 'LiteRT / TFLite (XNNPACK OK)'),
                               _divider(),
                               _specRow(
-                                'Ukuran File Model',
-                                '${info.fileSizeMb.toStringAsFixed(2)} MB',
+                                'Total Ukuran 3 Model',
+                                '7.03 MB',
                               ),
                               _divider(),
                               _specRow(
@@ -152,13 +154,13 @@ class ModelInfoSheet extends StatelessWidget {
                               ),
                               _divider(),
                               _specRow(
-                                'Jumlah Dataset',
+                                'Jumlah Dataset Buah',
                                 '${info.totalImages} foto kulit jeruk',
                               ),
                               _divider(),
                               _specRow(
-                                'Akurasi Uji (TFLite)',
-                                '${(info.testAccuracyTflite * 100).toStringAsFixed(1)}%',
+                                'Akurasi Gatekeeper v4',
+                                '98.4% (FPR@0.75: 0.3%)',
                                 highlight: true,
                               ),
                             ],

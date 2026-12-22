@@ -84,7 +84,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Deteksi Penyakit Kulit Jeruk',
+                        'Deteksi Penyakit Jeruk • Daun & Buah',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -193,7 +193,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   const Text(
-                    'Periksa kesehatan kulit jeruk dalam hitungan detik',
+                    'Scan daun jeruk dulu, konfirmasi lewat buahnya',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 21,
@@ -204,7 +204,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Pindai langsung dengan kamera HP atau unggah foto dari galeri. Model MobileNetV2 (LiteRT) bekerja langsung di perangkat Anda.',
+                    'Gatekeeper v4 (MobileNetV3-Small) otomatis mengenali daun jeruk (primer), buah jeruk (sekunder), atau menolak benda asing secara offline.',
                     style: TextStyle(
                       color: Color(0xFFD1DBD5),
                       fontSize: 13,
@@ -277,7 +277,88 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 22),
 
-            // Offline quick-test samples
+            // Offline quick-test LEAF samples (Primary)
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Uji Cepat Daun (Primer)',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: CitruColors.ink,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                Text(
+                  'Ketuk untuk scan',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: CitruColors.emerald,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 124,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: const [
+                  ('assets/samples/sample_leaf_black_spot.jpg', 'Daun Bintik'),
+                  ('assets/samples/sample_leaf_canker.jpg', 'Daun Kanker'),
+                  ('assets/samples/sample_leaf_greening.jpg', 'Daun CVPD'),
+                  ('assets/samples/sample_leaf_healthy.jpg', 'Daun Sehat'),
+                ].map((item) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: GestureDetector(
+                      onTap: isAnalyzing ? null : () => onTapSample(item.$1),
+                      child: Container(
+                        width: 104,
+                        decoration: BoxDecoration(
+                          color: CitruColors.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: CitruColors.emerald.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: ScanImage(path: item.$1, isAsset: true),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 7,
+                              ),
+                              child: Text(
+                                item.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 11.2,
+                                  fontWeight: FontWeight.w700,
+                                  color: CitruColors.forest,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Offline quick-test samples (Fruit secondary)
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

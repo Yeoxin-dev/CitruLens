@@ -1,0 +1,4 @@
+black_spot
+canker
+greening
+healthy

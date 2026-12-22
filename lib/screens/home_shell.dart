@@ -148,6 +148,46 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  Future<ScanResult?> _confirmWithFruit(
+    ScanResult primaryLeaf,
+    ImageSource source,
+  ) async {
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 92,
+      );
+      if (picked == null) return null;
+      if (mounted) setState(() => _isAnalyzing = true);
+      final combined = await widget.classifier.confirmWithFruit(
+        primaryLeaf,
+        File(picked.path),
+        source: source == ImageSource.camera ? 'camera' : 'gallery',
+      );
+      var displayed = combined;
+      var updatedHistory = _history;
+      if (combined.isCitrus) {
+        displayed = await widget.historyService.saveScan(combined);
+        updatedHistory = await widget.historyService.loadHistory();
+      }
+      if (!mounted) return null;
+      setState(() {
+        _history = updatedHistory;
+        _isAnalyzing = false;
+      });
+      return displayed;
+    } catch (e) {
+      if (!mounted) return null;
+      setState(() => _isAnalyzing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengonfirmasi foto buah: $e')),
+      );
+      return null;
+    }
+  }
+
   void _openResult(ScanResult result) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -158,6 +198,15 @@ class _HomeShellState extends State<HomeShell> {
             await widget.historyService.updateNote(id, note);
             final refreshed = await widget.historyService.loadHistory();
             if (mounted) setState(() => _history = refreshed);
+          },
+          onConfirmWithFruit: (primaryLeaf, useCamera) async {
+            final confirmed = await _confirmWithFruit(
+              primaryLeaf,
+              useCamera ? ImageSource.camera : ImageSource.gallery,
+            );
+            if (confirmed != null && mounted) {
+              _openResult(confirmed);
+            }
           },
           onScanAgain: () => setState(() => _tabIndex = 1),
         ),

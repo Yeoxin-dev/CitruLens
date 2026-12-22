@@ -260,7 +260,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: const Text(
-                    'Arahkan kulit jeruk ke dalam bingkai & pastikan terang',
+                    'Fokuskan daun jeruk (primer) atau buah jeruk (sekunder) di bingkai',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white,
@@ -350,7 +350,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Menganalisis Kulit Jeruk...',
+                    'Memvalidasi & Menganalisis...',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 16,
@@ -359,7 +359,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Inferensi AI berjalan offline di perangkat',
+                    'Gatekeeper v4 + Model Daun/Buah berjalan offline',
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 13,
