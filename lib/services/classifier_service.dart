@@ -28,13 +28,14 @@ abstract class CitrusClassifier {
 }
 
 /// On-device offline 3-model citrus diagnostic pipeline powered by Google LiteRT / TFLite:
-///   Stage 1 (Gatekeeper v5): Orchard-invariant MobileNetV3-Small Dyn-INT8 (1.15 MB, 3 classes:
-///            [citrus_fruit, citrus_leaf, other_object], 99.2% test acc).
-///            Uses total_citrus = pFruit + pLeaf >= 0.65 && pOther <= 0.42 so mixed orchard
-///            frames (green fruits surrounded by leaves) aren't falsely rejected, AND dual-view
-///            (pad-to-square + center-crop) so wide winged citrus leaves aren't chopped off!
+///   - Native (Android): LiteRT classic `Interpreter` (XNNPACK CPU, 4 threads).
+///   - Web (Browser): Google official LiteRT.js (`CompiledModel` via `@litertjs/core` WASM).
+///
+///   Stage 1 (Gatekeeper v6): Orchard + white-BG invariant MobileNetV3-Small Dyn-INT8 (1.15 MB,
+///            [citrus_fruit, citrus_leaf, other_object], 99.3% test acc).
+///            Uses total_citrus = pFruit + pLeaf >= 0.65 && pOther <= 0.42 and 3-view mean.
 ///   Stage 2a (Primary - Daun): MobileNetV3-Small Dyn-INT8 (1.16 MB, 4 classes).
-///   Stage 2b (Secondary - Buah): MobileNetV2 v3 FP16 (4.72 MB, 5 classes incl. rotten_mold).
+///   Stage 2b (Secondary - Buah): MobileNetV2 v4.1 FP16 (4.72 MB, 5 classes incl. rotten_mold).
 class LiteRtClassifierService implements CitrusClassifier {
   static const String gatekeeperAssetPath =
       'assets/models/citrus_gatekeeper.tflite';
@@ -57,9 +58,16 @@ class LiteRtClassifierService implements CitrusClassifier {
   static const double _leafFusionWeight = 0.65;
   static const double _fruitFusionWeight = 0.35;
 
+  // Native runtimes
   Interpreter? _gatekeeperInterpreter;
   Interpreter? _leafInterpreter;
   Interpreter? _fruitInterpreter;
+
+  // Web LiteRT.js (@litertjs/core) runtimes
+  CompiledModel? _gatekeeperModel;
+  CompiledModel? _leafModel;
+  CompiledModel? _fruitModel;
+
   List<String> _fruitLabels = const [];
   List<String> _leafLabels = const [];
   bool _isReady = false;
@@ -76,6 +84,12 @@ class LiteRtClassifierService implements CitrusClassifier {
 
   @override
   List<String> get leafLabels => _leafLabels;
+
+  bool get _modelsLoaded => kIsWeb
+      ? (_gatekeeperModel != null && _leafModel != null && _fruitModel != null)
+      : (_gatekeeperInterpreter != null &&
+          _leafInterpreter != null &&
+          _fruitInterpreter != null);
 
   @override
   Future<void> initialize() async {
@@ -96,21 +110,39 @@ class LiteRtClassifierService implements CitrusClassifier {
           .toList();
 
       if (kIsWeb) {
-        await initializeWeb();
+        final gkData = await rootBundle.load(gatekeeperAssetPath);
+        final leafData = await rootBundle.load(leafModelAssetPath);
+        final fruitData = await rootBundle.load(fruitModelAssetPath);
+
+        _gatekeeperModel = await CompiledModel.fromBufferAsync(
+          gkData.buffer.asUint8List(gkData.offsetInBytes, gkData.lengthInBytes),
+          accelerators: const {Accelerator.cpu},
+        );
+        _leafModel = await CompiledModel.fromBufferAsync(
+          leafData.buffer
+              .asUint8List(leafData.offsetInBytes, leafData.lengthInBytes),
+          accelerators: const {Accelerator.cpu},
+        );
+        _fruitModel = await CompiledModel.fromBufferAsync(
+          fruitData.buffer
+              .asUint8List(fruitData.offsetInBytes, fruitData.lengthInBytes),
+          accelerators: const {Accelerator.cpu},
+        );
+      } else {
+        final options = InterpreterOptions()..threads = 4;
+        _gatekeeperInterpreter = await Interpreter.fromAsset(
+          gatekeeperAssetPath,
+          options: options,
+        );
+        _leafInterpreter = await Interpreter.fromAsset(
+          leafModelAssetPath,
+          options: options,
+        );
+        _fruitInterpreter = await Interpreter.fromAsset(
+          fruitModelAssetPath,
+          options: options,
+        );
       }
-      final options = kIsWeb ? null : (InterpreterOptions()..threads = 4);
-      _gatekeeperInterpreter = await Interpreter.fromAsset(
-        gatekeeperAssetPath,
-        options: options,
-      );
-      _leafInterpreter = await Interpreter.fromAsset(
-        leafModelAssetPath,
-        options: options,
-      );
-      _fruitInterpreter = await Interpreter.fromAsset(
-        fruitModelAssetPath,
-        options: options,
-      );
       _isReady = true;
       _loadError = null;
     } catch (e) {
@@ -245,14 +277,28 @@ class LiteRtClassifierService implements CitrusClassifier {
     );
   }
 
-  List<double> _runGatekeeper(List<List<List<List<double>>>> tensor) {
-    final gateOut = List.generate(1, (_) => List<double>.filled(3, 0.0));
-    _gatekeeperInterpreter!.run(tensor, gateOut);
-    return [
-      gateOut[0][0].clamp(0.0, 1.0),
-      gateOut[0][1].clamp(0.0, 1.0),
-      gateOut[0][2].clamp(0.0, 1.0),
-    ];
+  Future<List<double>> _runSingleModel(
+    CompiledModel? webModel,
+    Interpreter? nativeInterpreter,
+    Float32List flatInput,
+    int numClasses,
+  ) async {
+    if (kIsWeb) {
+      final outputs = await webModel!.runAsync([flatInput]);
+      final raw = outputs[0];
+      return List<double>.generate(
+        numClasses,
+        (i) => raw[i].clamp(0.0, 1.0),
+        growable: false,
+      );
+    }
+    final out = List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
+    nativeInterpreter!.run(_flatTo4D(flatInput), out);
+    return List<double>.generate(
+      numClasses,
+      (i) => out[0][i].clamp(0.0, 1.0),
+      growable: false,
+    );
   }
 
   Future<ScanResult> _classifyBytes(
@@ -261,15 +307,9 @@ class LiteRtClassifierService implements CitrusClassifier {
     required bool isAssetImage,
     required String source,
   }) async {
-    if (!_isReady ||
-        _gatekeeperInterpreter == null ||
-        _leafInterpreter == null ||
-        _fruitInterpreter == null) {
+    if (!_isReady || !_modelsLoaded) {
       await initialize();
-      if (!_isReady ||
-          _gatekeeperInterpreter == null ||
-          _leafInterpreter == null ||
-          _fruitInterpreter == null) {
+      if (!_isReady || !_modelsLoaded) {
         throw StateError(_loadError ?? 'Model AI belum siap.');
       }
     }
@@ -305,11 +345,26 @@ class LiteRtClassifierService implements CitrusClassifier {
       );
     }
 
-    // Stage 1: Gatekeeper v5 3-view mean (pad-to-square preserves wide winged leaves,
+    // Stage 1: Gatekeeper v6 3-view mean (pad-to-square preserves wide winged leaves,
     //          center 1.0 & 0.75 zoom onto round fruits hanging in dense foliage).
-    final gpPad = _runGatekeeper(prep.padTensor);
-    final gpCen = _runGatekeeper(prep.centerTensor);
-    final gpZoom = _runGatekeeper(prep.zoomTensor);
+    final gpPad = await _runSingleModel(
+      _gatekeeperModel,
+      _gatekeeperInterpreter,
+      prep.padTensor,
+      3,
+    );
+    final gpCen = await _runSingleModel(
+      _gatekeeperModel,
+      _gatekeeperInterpreter,
+      prep.centerTensor,
+      3,
+    );
+    final gpZoom = await _runSingleModel(
+      _gatekeeperModel,
+      _gatekeeperInterpreter,
+      prep.zoomTensor,
+      3,
+    );
 
     final pFruit = ((gpPad[0] + gpCen[0] + gpZoom[0]) / 3.0).clamp(0.0, 1.0);
     final pLeaf = ((gpPad[1] + gpCen[1] + gpZoom[1]) / 3.0).clamp(0.0, 1.0);
@@ -343,17 +398,23 @@ class LiteRtClassifierService implements CitrusClassifier {
     if (pLeaf >= pFruit) {
       // Primary: Citrus Leaf Disease Model (average pad-to-square + center-crop for stability!)
       final numClasses = _leafLabels.length;
-      final outPad =
-          List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-      _leafInterpreter!.run(prep.padTensor, outPad);
+      final outPad = await _runSingleModel(
+        _leafModel,
+        _leafInterpreter,
+        prep.padTensor,
+        numClasses,
+      );
 
-      final avgScores = List<double>.from(outPad[0]);
+      final avgScores = List<double>.from(outPad);
       if (prep.hasDistinctCenterView) {
-        final outCen =
-            List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-        _leafInterpreter!.run(prep.centerTensor, outCen);
+        final outCen = await _runSingleModel(
+          _leafModel,
+          _leafInterpreter,
+          prep.centerTensor,
+          numClasses,
+        );
         for (var i = 0; i < numClasses; i++) {
-          avgScores[i] = (avgScores[i] + outCen[0][i]) * 0.5;
+          avgScores[i] = (avgScores[i] + outCen[i]) * 0.5;
         }
       }
       sw.stop();
@@ -384,17 +445,23 @@ class LiteRtClassifierService implements CitrusClassifier {
     } else {
       // Secondary: Citrus Fruit Disease Model v4.1 (sharp-pore debiased, average pad + center 1.0)
       final numClasses = _fruitLabels.length;
-      final outPad =
-          List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-      _fruitInterpreter!.run(prep.padTensor, outPad);
+      final outPad = await _runSingleModel(
+        _fruitModel,
+        _fruitInterpreter,
+        prep.padTensor,
+        numClasses,
+      );
 
-      final avgScores = List<double>.from(outPad[0]);
+      final avgScores = List<double>.from(outPad);
       if (prep.hasDistinctCenterView) {
-        final outCen =
-            List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-        _fruitInterpreter!.run(prep.centerTensor, outCen);
+        final outCen = await _runSingleModel(
+          _fruitModel,
+          _fruitInterpreter,
+          prep.centerTensor,
+          numClasses,
+        );
         for (var i = 0; i < numClasses; i++) {
-          avgScores[i] = (avgScores[i] + outCen[0][i]) * 0.5;
+          avgScores[i] = (avgScores[i] + outCen[i]) * 0.5;
         }
       }
       sw.stop();
@@ -433,6 +500,12 @@ class LiteRtClassifierService implements CitrusClassifier {
     _leafInterpreter = null;
     _fruitInterpreter?.close();
     _fruitInterpreter = null;
+    _gatekeeperModel?.close();
+    _gatekeeperModel = null;
+    _leafModel?.close();
+    _leafModel = null;
+    _fruitModel?.close();
+    _fruitModel = null;
     _isReady = false;
   }
 }
@@ -443,9 +516,9 @@ class _PreprocessRequest {
 }
 
 class _PreprocessOutput {
-  final List<List<List<List<double>>>> padTensor;
-  final List<List<List<List<double>>>> centerTensor;
-  final List<List<List<List<double>>>> zoomTensor;
+  final Float32List padTensor;
+  final Float32List centerTensor;
+  final Float32List zoomTensor;
   final bool hasDistinctCenterView;
   final double meanLuminance;
   const _PreprocessOutput({
@@ -467,14 +540,40 @@ List<double> _pixelRgbOnWhite(img.Pixel pixel) {
   ];
 }
 
-List<List<List<List<double>>>> _imageToTensor(img.Image resized) {
+Float32List _imageToFlatTensor(img.Image resized) {
   const size = LiteRtClassifierService.inputSize;
+  final out = Float32List(size * size * 3);
+  int idx = 0;
+  for (var y = 0; y < size; y++) {
+    for (var x = 0; x < size; x++) {
+      final p = resized.getPixel(x, y);
+      final a = p.aNormalized.clamp(0.0, 1.0);
+      final invA = 1.0 - a;
+      out[idx++] =
+          ((p.rNormalized * 255.0) * a + 255.0 * invA).clamp(0.0, 255.0);
+      out[idx++] =
+          ((p.gNormalized * 255.0) * a + 255.0 * invA).clamp(0.0, 255.0);
+      out[idx++] =
+          ((p.bNormalized * 255.0) * a + 255.0 * invA).clamp(0.0, 255.0);
+    }
+  }
+  return out;
+}
+
+List<List<List<List<double>>>> _flatTo4D(Float32List flat) {
+  const size = LiteRtClassifierService.inputSize;
+  int idx = 0;
   return [
     List.generate(
       size,
-      (y) => List.generate(
+      (_) => List.generate(
         size,
-        (x) => _pixelRgbOnWhite(resized.getPixel(x, y)),
+        (_) {
+          final r = flat[idx++];
+          final g = flat[idx++];
+          final b = flat[idx++];
+          return [r, g, b];
+        },
         growable: false,
       ),
       growable: false,
@@ -524,7 +623,7 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
     height: LiteRtClassifierService.inputSize,
     interpolation: img.Interpolation.linear,
   );
-  final centerTensor = _imageToTensor(centerResized);
+  final centerTensor = _imageToFlatTensor(centerResized);
 
   // View 2: center-crop 75% square (drops surrounding orchard leaves for fruits on tree!)
   final zSide = (minSide * 0.75).round().clamp(32, minSide).toInt();
@@ -543,15 +642,14 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
     height: LiteRtClassifierService.inputSize,
     interpolation: img.Interpolation.linear,
   );
-  final zoomTensor = _imageToTensor(zoomResized);
+  final zoomTensor = _imageToFlatTensor(zoomResized);
 
   // Mean luminance from alpha-flattened center view
   double lumSum = 0.0;
-  for (var y = 0; y < LiteRtClassifierService.inputSize; y++) {
-    for (var x = 0; x < LiteRtClassifierService.inputSize; x++) {
-      final rgb = _pixelRgbOnWhite(centerResized.getPixel(x, y));
-      lumSum += 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-    }
+  for (var i = 0; i < centerTensor.length; i += 3) {
+    lumSum += 0.299 * centerTensor[i] +
+        0.587 * centerTensor[i + 1] +
+        0.114 * centerTensor[i + 2];
   }
   final meanLum = lumSum /
       (LiteRtClassifierService.inputSize * LiteRtClassifierService.inputSize);
@@ -596,7 +694,7 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
     height: LiteRtClassifierService.inputSize,
     interpolation: img.Interpolation.linear,
   );
-  final padTensor = _imageToTensor(padResized);
+  final padTensor = _imageToFlatTensor(padResized);
 
   return _PreprocessOutput(
     padTensor: padTensor,
