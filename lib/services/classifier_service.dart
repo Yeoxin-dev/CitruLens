@@ -288,21 +288,15 @@ class LiteRtClassifierService implements CitrusClassifier {
       );
     }
 
-    // Stage 1: Gatekeeper v5 dual-view (pad-to-square preserves wide winged leaves,
-    //          center-crop focuses on subject when background is busy).
+    // Stage 1: Gatekeeper v5 3-view mean (pad-to-square preserves wide winged leaves,
+    //          center 1.0 & 0.75 zoom onto round fruits hanging in dense foliage).
     final gpPad = _runGatekeeper(prep.padTensor);
-    final gpBest = prep.hasDistinctCenterView
-        ? (() {
-            final gpCenter = _runGatekeeper(prep.centerTensor);
-            final totPad = gpPad[0] + gpPad[1];
-            final totCen = gpCenter[0] + gpCenter[1];
-            return totPad >= totCen ? gpPad : gpCenter;
-          })()
-        : gpPad;
+    final gpCen = _runGatekeeper(prep.centerTensor);
+    final gpZoom = _runGatekeeper(prep.zoomTensor);
 
-    final pFruit = gpBest[0];
-    final pLeaf = gpBest[1];
-    final pOther = gpBest[2];
+    final pFruit = ((gpPad[0] + gpCen[0] + gpZoom[0]) / 3.0).clamp(0.0, 1.0);
+    final pLeaf = ((gpPad[1] + gpCen[1] + gpZoom[1]) / 3.0).clamp(0.0, 1.0);
+    final pOther = ((gpPad[2] + gpCen[2] + gpZoom[2]) / 3.0).clamp(0.0, 1.0);
     final totalCitrus = (pFruit + pLeaf).clamp(0.0, 1.0);
 
     // Orchard-aware validation: accepts mixed frames (green fruit surrounded by leaves)
@@ -371,18 +365,22 @@ class LiteRtClassifierService implements CitrusClassifier {
         meanLuminance: prep.meanLuminance,
       );
     } else {
-      // Secondary: Citrus Fruit Disease Model v3 (use center-crop for round fruit framing)
+      // Secondary: Citrus Fruit Disease Model v4 (average center 1.0 + 0.75 zoom views)
       final numClasses = _fruitLabels.length;
-      final outBuf =
+      final outCen =
           List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-      _fruitInterpreter!.run(prep.centerTensor, outBuf);
+      final outZoom =
+          List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
+      _fruitInterpreter!.run(prep.centerTensor, outCen);
+      _fruitInterpreter!.run(prep.zoomTensor, outZoom);
       sw.stop();
 
       final preds = <ClassPrediction>[
         for (var i = 0; i < numClasses; i++)
           ClassPrediction(
             label: _fruitLabels[i],
-            probability: outBuf[0][i].clamp(0.0, 1.0),
+            probability:
+                ((outCen[0][i] + outZoom[0][i]) * 0.5).clamp(0.0, 1.0),
           ),
       ]..sort((a, b) => b.probability.compareTo(a.probability));
 
@@ -424,11 +422,13 @@ class _PreprocessRequest {
 class _PreprocessOutput {
   final List<List<List<List<double>>>> padTensor;
   final List<List<List<List<double>>>> centerTensor;
+  final List<List<List<List<double>>>> zoomTensor;
   final bool hasDistinctCenterView;
   final double meanLuminance;
   const _PreprocessOutput({
     required this.padTensor,
     required this.centerTensor,
+    required this.zoomTensor,
     required this.hasDistinctCenterView,
     required this.meanLuminance,
   });
@@ -456,9 +456,10 @@ List<List<List<List<double>>>> _imageToTensor(img.Image resized) {
   ];
 }
 
-/// Top-level isolate function: decodes bytes, fixes EXIF orientation, and builds BOTH:
-/// 1) aspect-preserving pad-to-square view (never chops wide winged citrus leaves!)
-/// 2) square center-crop view (best framing for round fruits / zoomed camera shots)
+/// Top-level isolate function: decodes bytes, fixes EXIF orientation, and builds 3 views:
+/// 1) aspect-preserving pad-to-square (never chops wide winged citrus leaves!)
+/// 2) square center-crop 100% (balanced framing)
+/// 3) square center-crop 75% (zooms onto round fruit when surrounded by orchard leaves!)
 _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
   final decoded = img.decodeImage(req.bytes);
   if (decoded == null) {
@@ -469,7 +470,7 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
   final h = oriented.height;
   final isSquareish = (max(w, h) / max(1, min(w, h))) < 1.12;
 
-  // View 1: center-crop square
+  // View 1: center-crop 100% square
   final minSide = min(w, h);
   final cx = (w - minSide) ~/ 2;
   final cy = (h - minSide) ~/ 2;
@@ -488,6 +489,25 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
   );
   final centerTensor = _imageToTensor(centerResized);
 
+  // View 2: center-crop 75% square (drops surrounding orchard leaves for fruits on tree!)
+  final zSide = (minSide * 0.75).round().clamp(32, minSide).toInt();
+  final zx = (w - zSide) ~/ 2;
+  final zy = (h - zSide) ~/ 2;
+  final zCropped = img.copyCrop(
+    oriented,
+    x: zx,
+    y: zy,
+    width: zSide,
+    height: zSide,
+  );
+  final zoomResized = img.copyResize(
+    zCropped,
+    width: LiteRtClassifierService.inputSize,
+    height: LiteRtClassifierService.inputSize,
+    interpolation: img.Interpolation.linear,
+  );
+  final zoomTensor = _imageToTensor(zoomResized);
+
   // Mean luminance from center view
   double lumSum = 0.0;
   for (var y = 0; y < LiteRtClassifierService.inputSize; y++) {
@@ -505,12 +525,13 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
     return _PreprocessOutput(
       padTensor: centerTensor,
       centerTensor: centerTensor,
+      zoomTensor: zoomTensor,
       hasDistinctCenterView: false,
       meanLuminance: meanLum,
     );
   }
 
-  // View 2: pad-to-square with median-like border color sample (never distorts aspect ratio!)
+  // View 3: pad-to-square with border-average color (never distorts aspect ratio!)
   final maxSide = max(w, h);
   double rSum = 0, gSum = 0, bSum = 0;
   int sampleN = 0;
@@ -545,6 +566,7 @@ _PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
   return _PreprocessOutput(
     padTensor: padTensor,
     centerTensor: centerTensor,
+    zoomTensor: zoomTensor,
     hasDistinctCenterView: true,
     meanLuminance: meanLum,
   );

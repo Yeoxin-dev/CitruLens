@@ -135,11 +135,11 @@ class ModelInfoSheet extends StatelessWidget {
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
-                              _specRow('Tahap 1 (Gatekeeper v5)', 'MobileNetV3-S INT8 (99.2%, 1.15 MB)'),
+                              _specRow('Tahap 1 (Gatekeeper v5)', 'MobileNetV3-S INT8 3-view (99.2%, 1.15 MB)'),
                               _divider(),
                               _specRow('Tahap 2a (Daun Primer)', 'MobileNetV3-S INT8 (79.8–83.5%, 1.16 MB)'),
                               _divider(),
-                              _specRow('Tahap 2b (Buah Sekunder)', 'MobileNetV2 v3 FP16 (97.1%, 4.72 MB)'),
+                              _specRow('Tahap 2b (Buah Sekunder)', 'MobileNetV2 v4 FP16 (96.9%, hijau 93.3%)'),
                               _divider(),
                               _specRow('Runtime Mobile', 'LiteRT / TFLite (XNNPACK OK)'),
                               _divider(),
