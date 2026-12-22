@@ -135,7 +135,7 @@ class ModelInfoSheet extends StatelessWidget {
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
-                              _specRow('Tahap 1 (Gatekeeper v4)', 'MobileNetV3-S INT8 (98.4%, 1.15 MB)'),
+                              _specRow('Tahap 1 (Gatekeeper v5)', 'MobileNetV3-S INT8 (99.2%, 1.15 MB)'),
                               _divider(),
                               _specRow('Tahap 2a (Daun Primer)', 'MobileNetV3-S INT8 (79.8–83.5%, 1.16 MB)'),
                               _divider(),
@@ -159,8 +159,8 @@ class ModelInfoSheet extends StatelessWidget {
                               ),
                               _divider(),
                               _specRow(
-                                'Akurasi Gatekeeper v4',
-                                '98.4% (FPR@0.75: 0.3%)',
+                                'Akurasi Gatekeeper v5',
+                                '99.2% (FPR@0.65: 0.6%)',
                                 highlight: true,
                               ),
                             ],

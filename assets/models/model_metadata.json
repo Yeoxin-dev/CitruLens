@@ -1,6 +1,6 @@
 {
-  "model_name": "CitruLens v2.0 (Gatekeeper v4 + Leaf v1 + Fruit v3)",
-  "version": "2.0.0",
+  "model_name": "CitruLens v2.1 (Gatekeeper v5 + Leaf v1 + Fruit v3)",
+  "version": "2.1.0",
   "architecture": "MobileNetV2 (alpha=1.0, real photo BG compositing + cosine LR + top-45 fine-tune)",
   "format": "LiteRT / TFLite (Dyn-INT8 + FP16, XNNPACK OK)",
   "input_size": [
@@ -160,16 +160,15 @@
     }
   },
   "gatekeeper": {
-    "model_name": "CitruLens Stage 1 Gatekeeper v4 (MobileNetV3-Small)",
-    "architecture": "MobileNetV3-Small Dynamic-Range INT8 (3 classes: citrus_fruit, citrus_leaf, other_object)",
+    "model_name": "CitruLens Stage 1 Gatekeeper v5 (Orchard-Invariant MobileNetV3-Small)",
+    "architecture": "MobileNetV3-Small Dynamic-Range INT8 (real-BG leaves + bokeh + green fruits)",
     "file_size_mb": 1.15,
-    "threshold": 0.75,
-    "test_accuracy": 0.9843,
-    "fpr_at_075": 0.0032,
-    "non_citrus_sanity_test": {
-      "total": 16,
-      "rejected_at_0.75": 16
-    }
+    "routing_rule": "pFruit + pLeaf >= 0.65 && pOther <= 0.42",
+    "test_accuracy": 0.992,
+    "fpr_at_065": 0.0065,
+    "fruit_recall_at_065": 0.9817,
+    "leaf_recall_at_065": 0.9908,
+    "non_citrus_rejected": "16/16"
   },
   "leaf_model": {
     "model_name": "CitruLens Citrus Leaf Disease v1 (MobileNetV3-Small Dynamic-Range INT8)",

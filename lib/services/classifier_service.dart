@@ -24,12 +24,13 @@ abstract class CitrusClassifier {
 }
 
 /// On-device offline 3-model citrus diagnostic pipeline powered by Google LiteRT / TFLite:
-///   Stage 1 (Gatekeeper v4): MobileNetV3-Small Dynamic-Range INT8 (1.15 MB, 3 classes:
-///            [citrus_fruit, citrus_leaf, other_object], threshold=0.75) + dark-frame pre-check.
-///   Stage 2a (Primary - Daun): MobileNetV3-Small Dynamic-Range INT8 (4 classes:
-///            [black_spot, canker, greening, healthy]) on real-BG invariant leaf dataset.
+///   Stage 1 (Gatekeeper v5): Orchard-invariant MobileNetV3-Small Dyn-INT8 (1.15 MB, 3 classes:
+///            [citrus_fruit, citrus_leaf, other_object], 99.2% test acc).
+///            Uses total_citrus = pFruit + pLeaf >= 0.65 && pOther <= 0.42 so mixed orchard
+///            frames (green fruits surrounded by leaves) aren't falsely rejected, AND dual-view
+///            (pad-to-square + center-crop) so wide winged citrus leaves aren't chopped off!
+///   Stage 2a (Primary - Daun): MobileNetV3-Small Dyn-INT8 (1.16 MB, 4 classes).
 ///   Stage 2b (Secondary - Buah): MobileNetV2 v3 FP16 (4.72 MB, 5 classes incl. rotten_mold).
-/// Runs 100% locally on Android with zero internet permission.
 class LiteRtClassifierService implements CitrusClassifier {
   static const String gatekeeperAssetPath =
       'assets/models/citrus_gatekeeper.tflite';
@@ -43,7 +44,8 @@ class LiteRtClassifierService implements CitrusClassifier {
   static const String fruitLabelsAssetPath = 'assets/models/labels.txt';
 
   static const int inputSize = 224;
-  static const double gatekeeperThreshold = 0.75;
+  static const double minTotalCitrus = 0.65;
+  static const double maxOtherProb = 0.42;
   static const double minMeanLuminance = 28.0;
   static const String rejectMessage =
       'Objek bukan daun/buah jeruk atau gambar kurang jelas, silakan foto ulang.';
@@ -89,10 +91,9 @@ class LiteRtClassifierService implements CitrusClassifier {
           .where((e) => e.isNotEmpty)
           .toList();
 
-      final opts = InterpreterOptions()..threads = 4;
       _gatekeeperInterpreter = await Interpreter.fromAsset(
         gatekeeperAssetPath,
-        options: opts,
+        options: InterpreterOptions()..threads = 4,
       );
       _leafInterpreter = await Interpreter.fromAsset(
         leafModelAssetPath,
@@ -145,7 +146,6 @@ class LiteRtClassifierService implements CitrusClassifier {
       return fruitScan;
     }
     if (fruitScan.partType == 'leaf') {
-      // User uploaded another leaf during fruit confirmation step: return leaf result with clear guidance.
       return ScanResult(
         id: fruitScan.id,
         predictedLabel: 'not_citrus',
@@ -164,7 +164,6 @@ class LiteRtClassifierService implements CitrusClassifier {
       );
     }
 
-    // Fuse primary leaf probabilities (65%) + secondary fruit probabilities (35%) on 4 shared classes.
     final leafMap = <String, double>{
       for (final p in primaryLeaf.probabilities) p.label: p.probability,
     };
@@ -230,6 +229,16 @@ class LiteRtClassifierService implements CitrusClassifier {
     );
   }
 
+  List<double> _runGatekeeper(List<List<List<List<double>>>> tensor) {
+    final gateOut = List.generate(1, (_) => List<double>.filled(3, 0.0));
+    _gatekeeperInterpreter!.run(tensor, gateOut);
+    return [
+      gateOut[0][0].clamp(0.0, 1.0),
+      gateOut[0][1].clamp(0.0, 1.0),
+      gateOut[0][2].clamp(0.0, 1.0),
+    ];
+  }
+
   Future<ScanResult> _classifyBytes(
     Uint8List bytes, {
     required String imagePath,
@@ -250,16 +259,15 @@ class LiteRtClassifierService implements CitrusClassifier {
     }
 
     final sw = Stopwatch()..start();
-    final cropFraction = source == 'camera' ? 0.85 : 1.0;
     final prep = await compute(
-      _preprocessImageToTensor,
-      _PreprocessRequest(bytes: bytes, cropFraction: cropFraction),
+      _preprocessDualView,
+      _PreprocessRequest(bytes: bytes),
     );
 
     final id =
         '${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999)}';
 
-    // Fast pre-check for extreme underexposed frames (< 1 ms, prevents dark citrus leaks)
+    // Fast pre-check for extreme dark/underexposed frames (< 1 ms)
     if (prep.meanLuminance < minMeanLuminance) {
       sw.stop();
       return ScanResult(
@@ -280,38 +288,70 @@ class LiteRtClassifierService implements CitrusClassifier {
       );
     }
 
-    // Stage 1: Gatekeeper v4 [0: citrus_fruit, 1: citrus_leaf, 2: other_object]
-    final gateOut = List.generate(1, (_) => List<double>.filled(3, 0.0));
-    _gatekeeperInterpreter!.run(prep.tensor, gateOut);
-    final pFruit = gateOut[0][0].clamp(0.0, 1.0);
-    final pLeaf = gateOut[0][1].clamp(0.0, 1.0);
-    final pOther = gateOut[0][2].clamp(0.0, 1.0);
+    // Stage 1: Gatekeeper v5 dual-view (pad-to-square preserves wide winged leaves,
+    //          center-crop focuses on subject when background is busy).
+    final gpPad = _runGatekeeper(prep.padTensor);
+    final gpBest = prep.hasDistinctCenterView
+        ? (() {
+            final gpCenter = _runGatekeeper(prep.centerTensor);
+            final totPad = gpPad[0] + gpPad[1];
+            final totCen = gpCenter[0] + gpCenter[1];
+            return totPad >= totCen ? gpPad : gpCenter;
+          })()
+        : gpPad;
 
-    int bestIdx = 0;
-    double bestConf = pFruit;
-    if (pLeaf > bestConf) {
-      bestIdx = 1;
-      bestConf = pLeaf;
-    }
-    if (pOther > bestConf) {
-      bestIdx = 2;
-      bestConf = pOther;
+    final pFruit = gpBest[0];
+    final pLeaf = gpBest[1];
+    final pOther = gpBest[2];
+    final totalCitrus = (pFruit + pLeaf).clamp(0.0, 1.0);
+
+    // Orchard-aware validation: accepts mixed frames (green fruit surrounded by leaves)
+    // as long as combined citrus evidence >= 0.65 and non-citrus probability <= 0.42.
+    final isValidCitrus = totalCitrus >= minTotalCitrus && pOther <= maxOtherProb;
+
+    if (!isValidCitrus) {
+      sw.stop();
+      return ScanResult(
+        id: id,
+        predictedLabel: 'not_citrus',
+        confidence: pOther.clamp(0.0, 1.0),
+        probabilities: const [],
+        inferenceMs: sw.elapsedMilliseconds,
+        imagePath: imagePath,
+        isAssetImage: isAssetImage,
+        timestamp: DateTime.now(),
+        source: source,
+        isCitrus: false,
+        citrusScore: totalCitrus,
+        partType: 'other',
+        rejectionMessage: rejectMessage,
+        meanLuminance: prep.meanLuminance,
+      );
     }
 
-    // Routing logic per Stage 1 Gatekeeper v4 specification
-    if (bestIdx == 1 && bestConf >= gatekeeperThreshold) {
-      // Primary: Citrus Leaf Disease Model
+    if (pLeaf >= pFruit) {
+      // Primary: Citrus Leaf Disease Model (average pad-to-square + center-crop for stability!)
       final numClasses = _leafLabels.length;
-      final outBuf =
+      final outPad =
           List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-      _leafInterpreter!.run(prep.tensor, outBuf);
+      _leafInterpreter!.run(prep.padTensor, outPad);
+
+      final avgScores = List<double>.from(outPad[0]);
+      if (prep.hasDistinctCenterView) {
+        final outCen =
+            List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
+        _leafInterpreter!.run(prep.centerTensor, outCen);
+        for (var i = 0; i < numClasses; i++) {
+          avgScores[i] = (avgScores[i] + outCen[0][i]) * 0.5;
+        }
+      }
       sw.stop();
 
       final preds = <ClassPrediction>[
         for (var i = 0; i < numClasses; i++)
           ClassPrediction(
             label: _leafLabels[i],
-            probability: outBuf[0][i].clamp(0.0, 1.0),
+            probability: avgScores[i].clamp(0.0, 1.0),
           ),
       ]..sort((a, b) => b.probability.compareTo(a.probability));
 
@@ -326,18 +366,16 @@ class LiteRtClassifierService implements CitrusClassifier {
         timestamp: DateTime.now(),
         source: source,
         isCitrus: true,
-        citrusScore: pLeaf,
+        citrusScore: totalCitrus,
         partType: 'leaf',
         meanLuminance: prep.meanLuminance,
       );
-    }
-
-    if (bestIdx == 0 && bestConf >= gatekeeperThreshold) {
-      // Secondary: Citrus Fruit Disease Model v3
+    } else {
+      // Secondary: Citrus Fruit Disease Model v3 (use center-crop for round fruit framing)
       final numClasses = _fruitLabels.length;
       final outBuf =
           List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-      _fruitInterpreter!.run(prep.tensor, outBuf);
+      _fruitInterpreter!.run(prep.centerTensor, outBuf);
       sw.stop();
 
       final preds = <ClassPrediction>[
@@ -359,30 +397,11 @@ class LiteRtClassifierService implements CitrusClassifier {
         timestamp: DateTime.now(),
         source: source,
         isCitrus: true,
-        citrusScore: pFruit,
+        citrusScore: totalCitrus,
         partType: 'fruit',
         meanLuminance: prep.meanLuminance,
       );
     }
-
-    // Rejected: non-citrus object or low-confidence/unclear image
-    sw.stop();
-    return ScanResult(
-      id: id,
-      predictedLabel: 'not_citrus',
-      confidence: bestIdx == 2 ? bestConf : (1.0 - max(pFruit, pLeaf)).clamp(0.0, 1.0),
-      probabilities: const [],
-      inferenceMs: sw.elapsedMilliseconds,
-      imagePath: imagePath,
-      isAssetImage: isAssetImage,
-      timestamp: DateTime.now(),
-      source: source,
-      isCitrus: false,
-      citrusScore: max(pFruit, pLeaf),
-      partType: 'other',
-      rejectionMessage: rejectMessage,
-      meanLuminance: prep.meanLuminance,
-    );
   }
 
   @override
@@ -399,67 +418,134 @@ class LiteRtClassifierService implements CitrusClassifier {
 
 class _PreprocessRequest {
   final Uint8List bytes;
-  final double cropFraction;
-  const _PreprocessRequest({required this.bytes, required this.cropFraction});
+  const _PreprocessRequest({required this.bytes});
 }
 
 class _PreprocessOutput {
-  final List<List<List<List<double>>>> tensor;
+  final List<List<List<List<double>>>> padTensor;
+  final List<List<List<List<double>>>> centerTensor;
+  final bool hasDistinctCenterView;
   final double meanLuminance;
-  const _PreprocessOutput({required this.tensor, required this.meanLuminance});
+  const _PreprocessOutput({
+    required this.padTensor,
+    required this.centerTensor,
+    required this.hasDistinctCenterView,
+    required this.meanLuminance,
+  });
 }
 
-/// Top-level isolate function: decodes photo bytes, corrects EXIF orientation,
-/// center-crops square region, resizes to 224x224 RGB float32 [0..255], and computes mean luminance.
-/// All 3 CitruLens models apply Rescaling(1/127.5, offset=-1) internally.
-_PreprocessOutput _preprocessImageToTensor(_PreprocessRequest req) {
-  final decoded = img.decodeImage(req.bytes);
-  if (decoded == null) {
-    throw const FormatException('File gambar tidak dapat dibaca.');
-  }
-
-  final oriented = img.bakeOrientation(decoded);
-  final maxSide = min(oriented.width, oriented.height);
-  final minSide = (maxSide * req.cropFraction).round().clamp(32, maxSide).toInt();
-  final cropX = (oriented.width - minSide) ~/ 2;
-  final cropY = (oriented.height - minSide) ~/ 2;
-  final squared = img.copyCrop(
-    oriented,
-    x: cropX,
-    y: cropY,
-    width: minSide,
-    height: minSide,
-  );
-  final resized = img.copyResize(
-    squared,
-    width: LiteRtClassifierService.inputSize,
-    height: LiteRtClassifierService.inputSize,
-    interpolation: img.Interpolation.linear,
-  );
-
-  final size = LiteRtClassifierService.inputSize;
-  double lumSum = 0.0;
-  final tensor = [
+List<List<List<List<double>>>> _imageToTensor(img.Image resized) {
+  const size = LiteRtClassifierService.inputSize;
+  return [
     List.generate(
       size,
       (y) => List.generate(
         size,
         (x) {
           final pixel = resized.getPixel(x, y);
-          final r = pixel.rNormalized * 255.0;
-          final g = pixel.gNormalized * 255.0;
-          final b = pixel.bNormalized * 255.0;
-          lumSum += 0.299 * r + 0.587 * g + 0.114 * b;
-          return [r, g, b];
+          return [
+            pixel.rNormalized * 255.0,
+            pixel.gNormalized * 255.0,
+            pixel.bNormalized * 255.0,
+          ];
         },
         growable: false,
       ),
       growable: false,
     ),
   ];
+}
+
+/// Top-level isolate function: decodes bytes, fixes EXIF orientation, and builds BOTH:
+/// 1) aspect-preserving pad-to-square view (never chops wide winged citrus leaves!)
+/// 2) square center-crop view (best framing for round fruits / zoomed camera shots)
+_PreprocessOutput _preprocessDualView(_PreprocessRequest req) {
+  final decoded = img.decodeImage(req.bytes);
+  if (decoded == null) {
+    throw const FormatException('File gambar tidak dapat dibaca.');
+  }
+  final oriented = img.bakeOrientation(decoded);
+  final w = oriented.width;
+  final h = oriented.height;
+  final isSquareish = (max(w, h) / max(1, min(w, h))) < 1.12;
+
+  // View 1: center-crop square
+  final minSide = min(w, h);
+  final cx = (w - minSide) ~/ 2;
+  final cy = (h - minSide) ~/ 2;
+  final cropped = img.copyCrop(
+    oriented,
+    x: cx,
+    y: cy,
+    width: minSide,
+    height: minSide,
+  );
+  final centerResized = img.copyResize(
+    cropped,
+    width: LiteRtClassifierService.inputSize,
+    height: LiteRtClassifierService.inputSize,
+    interpolation: img.Interpolation.linear,
+  );
+  final centerTensor = _imageToTensor(centerResized);
+
+  // Mean luminance from center view
+  double lumSum = 0.0;
+  for (var y = 0; y < LiteRtClassifierService.inputSize; y++) {
+    for (var x = 0; x < LiteRtClassifierService.inputSize; x++) {
+      final p = centerResized.getPixel(x, y);
+      lumSum += 0.299 * (p.rNormalized * 255.0) +
+          0.587 * (p.gNormalized * 255.0) +
+          0.114 * (p.bNormalized * 255.0);
+    }
+  }
+  final meanLum = lumSum /
+      (LiteRtClassifierService.inputSize * LiteRtClassifierService.inputSize);
+
+  if (isSquareish) {
+    return _PreprocessOutput(
+      padTensor: centerTensor,
+      centerTensor: centerTensor,
+      hasDistinctCenterView: false,
+      meanLuminance: meanLum,
+    );
+  }
+
+  // View 2: pad-to-square with median-like border color sample (never distorts aspect ratio!)
+  final maxSide = max(w, h);
+  double rSum = 0, gSum = 0, bSum = 0;
+  int sampleN = 0;
+  for (var x = 0; x < w; x += max(1, w ~/ 16)) {
+    final top = oriented.getPixel(x, 0);
+    final bot = oriented.getPixel(x, h - 1);
+    rSum += top.rNormalized * 255.0 + bot.rNormalized * 255.0;
+    gSum += top.gNormalized * 255.0 + bot.gNormalized * 255.0;
+    bSum += top.bNormalized * 255.0 + bot.bNormalized * 255.0;
+    sampleN += 2;
+  }
+  final bgR = (rSum / max(1, sampleN)).round().clamp(0, 255).toInt();
+  final bgG = (gSum / max(1, sampleN)).round().clamp(0, 255).toInt();
+  final bgB = (bSum / max(1, sampleN)).round().clamp(0, 255).toInt();
+
+  final padded = img.Image(width: maxSide, height: maxSide);
+  img.fill(padded, color: img.ColorRgb8(bgR, bgG, bgB));
+  img.compositeImage(
+    padded,
+    oriented,
+    dstX: (maxSide - w) ~/ 2,
+    dstY: (maxSide - h) ~/ 2,
+  );
+  final padResized = img.copyResize(
+    padded,
+    width: LiteRtClassifierService.inputSize,
+    height: LiteRtClassifierService.inputSize,
+    interpolation: img.Interpolation.linear,
+  );
+  final padTensor = _imageToTensor(padResized);
 
   return _PreprocessOutput(
-    tensor: tensor,
-    meanLuminance: lumSum / (size * size),
+    padTensor: padTensor,
+    centerTensor: centerTensor,
+    hasDistinctCenterView: true,
+    meanLuminance: meanLum,
   );
 }
