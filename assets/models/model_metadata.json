@@ -1,6 +1,6 @@
 {
-  "model_name": "CitruLens v2.2 (GK v5 3-View + Leaf v1 + Fruit v4)",
-  "version": "2.2.0",
+  "model_name": "CitruLens v2.3 (GK v5 3-View + Leaf v1 + Fruit v4.1)",
+  "version": "2.3.0",
   "architecture": "MobileNetV2 (alpha=1.0, real photo BG compositing + cosine LR + top-45 fine-tune)",
   "format": "LiteRT / TFLite (Dyn-INT8 + FP16, XNNPACK OK)",
   "input_size": [
@@ -18,7 +18,7 @@
   ],
   "file_size_mb": 7.03,
   "test_accuracy_keras": 0.9713,
-  "test_accuracy_tflite": 0.9693,
+  "test_accuracy_tflite": 0.9754,
   "ood_clean_orange_pass": "6/7",
   "ood_real_uncropped_healthy": "29/40",
   "ood_real_uncropped_rotten": "23/25",
@@ -183,5 +183,7 @@
     "test_raw_accuracy": 0.8349,
     "cpu_latency_ms": 6.2
   },
-  "test_green_accuracy_tflite": 0.9327
+  "test_green_accuracy_tflite": 0.9375,
+  "fresh60_healthy_acc": 1.0,
+  "fresh60_mean_canker": 0.0179
 }

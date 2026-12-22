@@ -365,22 +365,28 @@ class LiteRtClassifierService implements CitrusClassifier {
         meanLuminance: prep.meanLuminance,
       );
     } else {
-      // Secondary: Citrus Fruit Disease Model v4 (average center 1.0 + 0.75 zoom views)
+      // Secondary: Citrus Fruit Disease Model v4.1 (sharp-pore debiased, average pad + center 1.0)
       final numClasses = _fruitLabels.length;
-      final outCen =
+      final outPad =
           List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-      final outZoom =
-          List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
-      _fruitInterpreter!.run(prep.centerTensor, outCen);
-      _fruitInterpreter!.run(prep.zoomTensor, outZoom);
+      _fruitInterpreter!.run(prep.padTensor, outPad);
+
+      final avgScores = List<double>.from(outPad[0]);
+      if (prep.hasDistinctCenterView) {
+        final outCen =
+            List.generate(1, (_) => List<double>.filled(numClasses, 0.0));
+        _fruitInterpreter!.run(prep.centerTensor, outCen);
+        for (var i = 0; i < numClasses; i++) {
+          avgScores[i] = (avgScores[i] + outCen[0][i]) * 0.5;
+        }
+      }
       sw.stop();
 
       final preds = <ClassPrediction>[
         for (var i = 0; i < numClasses; i++)
           ClassPrediction(
             label: _fruitLabels[i],
-            probability:
-                ((outCen[0][i] + outZoom[0][i]) * 0.5).clamp(0.0, 1.0),
+            probability: avgScores[i].clamp(0.0, 1.0),
           ),
       ]..sort((a, b) => b.probability.compareTo(a.probability));
 

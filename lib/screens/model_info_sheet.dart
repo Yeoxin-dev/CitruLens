@@ -139,7 +139,7 @@ class ModelInfoSheet extends StatelessWidget {
                               _divider(),
                               _specRow('Tahap 2a (Daun Primer)', 'MobileNetV3-S INT8 (79.8–83.5%, 1.16 MB)'),
                               _divider(),
-                              _specRow('Tahap 2b (Buah Sekunder)', 'MobileNetV2 v4 FP16 (96.9%, hijau 93.3%)'),
+                              _specRow('Tahap 2b (Buah Sekunder)', 'MobileNetV2 v4.1 FP16 (97.5%, hijau 93.8%)'),
                               _divider(),
                               _specRow('Runtime Mobile', 'LiteRT / TFLite (XNNPACK OK)'),
                               _divider(),
